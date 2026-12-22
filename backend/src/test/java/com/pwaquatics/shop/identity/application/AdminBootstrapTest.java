@@ -59,6 +59,8 @@ class AdminBootstrapTest {
                 properties.security(),
                 properties.shipping(),
                 properties.orders(),
+                properties.operator(),
+                properties.legal(),
                 properties.bankTransfer(),
                 properties.stripe(),
                 properties.paypal(),

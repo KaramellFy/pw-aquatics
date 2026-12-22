@@ -212,6 +212,19 @@ function OrderDetail({ order }: { order: Order }) {
         </section>
       )}
 
+      {order.status !== 'CANCELLED' && (
+        <section className="mt-12 border-t border-line pt-8">
+          <p className="text-sm text-ink-soft">{t('orders.detail.withdrawHint')}</p>
+          <ButtonLink
+            to={`/withdraw?order=${encodeURIComponent(order.orderNumber)}`}
+            variant="secondary"
+            className="mt-4"
+          >
+            {t('withdraw.link')}
+          </ButtonLink>
+        </section>
+      )}
+
       <Dialog
         open={confirming}
         onOpenChange={setConfirming}

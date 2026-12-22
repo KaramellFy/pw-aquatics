@@ -5,10 +5,11 @@ const DEFAULT_TARGET = '/account';
  * link like /login?redirect=https://evil.example cannot send users elsewhere.
  */
 export function safeRedirectTarget(value: string | null): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
+  // Browsers drop tabs and line breaks from addresses, so "/<tab>/evil.example" would leave the site.
+  if (!value || !/^\/(?!\/)[\x21-\x7e]*$/.test(value) || value.includes('\\')) {
     return DEFAULT_TARGET;
   }
-  return value;
+  return new URL(value, window.location.origin).origin === window.location.origin ? value : DEFAULT_TARGET;
 }
 
 export function loginPathFor(pathname: string, search = ''): string {

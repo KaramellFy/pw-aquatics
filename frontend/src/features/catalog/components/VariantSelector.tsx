@@ -31,7 +31,7 @@ export function VariantSelector({ variants, value, onChange }: VariantSelectorPr
             <label
               key={variant.id}
               className={cn(
-                'relative flex min-h-16 press cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-[border-color]',
+                'relative flex min-h-16 press cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 transition-[border-color]',
                 'has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand-400/40',
                 'border-line-strong',
                 !selected && variant.available && 'hover:border-ink-soft',

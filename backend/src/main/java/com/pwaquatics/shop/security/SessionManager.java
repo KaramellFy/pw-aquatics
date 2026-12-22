@@ -1,9 +1,11 @@
 package com.pwaquatics.shop.security;
 
+import com.pwaquatics.shop.common.config.AppProperties;
+import jakarta.annotation.Nullable;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import jakarta.annotation.Nullable;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -35,11 +37,14 @@ public class SessionManager {
     private final CsrfTokenRepository csrfTokenRepository;
     private final SessionAuthenticationStrategy sessionStrategy;
     private final FindByIndexNameSessionRepository<? extends Session> sessions;
+    private final Duration adminTimeout;
 
     public SessionManager(
             SecurityContextRepository securityContextRepository,
             CsrfTokenRepository csrfTokenRepository,
-            FindByIndexNameSessionRepository<? extends Session> sessions) {
+            FindByIndexNameSessionRepository<? extends Session> sessions,
+            AppProperties properties) {
+        this.adminTimeout = properties.security().adminSessionTimeout();
         this.securityContextRepository = securityContextRepository;
         this.csrfTokenRepository = csrfTokenRepository;
         this.sessions = sessions;
@@ -59,6 +64,10 @@ public class SessionManager {
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response);
+        if ("ADMIN".equals(principal.role())) {
+            // An administrator's forgotten browser is worth far more than a customer's.
+            request.getSession().setMaxInactiveInterval(Math.toIntExact(adminTimeout.toSeconds()));
+        }
     }
 
     /**

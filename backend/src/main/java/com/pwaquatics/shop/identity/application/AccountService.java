@@ -117,6 +117,8 @@ public class AccountService {
         requirePassword(user, currentPassword);
         PasswordPolicy.check(newPassword, user.getEmail());
         user.changePassword(passwordEncoder.encode(newPassword), clock.instant());
+        // A pending email change or reset link may belong to whoever knew the old password.
+        tokens.deleteAllFor(user);
         outbox.enqueueEmail(emails.passwordChanged(user));
         audit.recordUserAction(userId, "USER_PASSWORD_CHANGED", clientIp);
     }

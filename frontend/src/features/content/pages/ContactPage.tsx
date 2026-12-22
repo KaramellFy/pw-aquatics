@@ -3,11 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Section, SectionHeading } from '@/components/ui/Section';
 import { shopConfig } from '@/config/shop';
 import { PageMeta } from '@/lib/seo/PageMeta';
+import { useShopInfo } from '../api/shopInfo';
 import { ContactForm } from '../components/ContactForm';
 
 export function ContactPage() {
   const { t } = useTranslation();
-  const email = shopConfig.email;
+  const { data: shop } = useShopInfo();
+  const email = shop?.operator?.email ?? shopConfig.email;
 
   const info = [
     {

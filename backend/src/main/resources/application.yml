@@ -101,6 +101,8 @@ app:
     lock-duration: PT15M
     verification-token-ttl: PT48H
     password-reset-token-ttl: PT1H
+    # Administrators are signed out after this idle time (customers: spring.session.timeout).
+    admin-session-timeout: PT8H
   shipping:
     # Days needed before a parcel can leave: an order placed today ships on the
     # first dispatch weekday that is at least this many days away.
@@ -117,6 +119,25 @@ app:
     bank-transfer-payment-days: ${ORDER_BANK_TRANSFER_PAYMENT_DAYS:7}
     # Unpaid card and PayPal orders are cancelled this many minutes after they were placed.
     card-payment-minutes: ${ORDER_CARD_PAYMENT_MINUTES:60}
+    # Unpaid orders one customer can have at a time (they reserve stock).
+    max-unpaid-per-customer: 5
+  # Who runs the shop (§ 5 DDG): shown on the legal notice and in order emails. Name, address,
+  # email and phone are required: without them no orders are accepted.
+  operator:
+    name: ${OPERATOR_NAME:}
+    representative: ${OPERATOR_REPRESENTATIVE:}
+    street: ${OPERATOR_STREET:}
+    postal-code: ${OPERATOR_POSTAL_CODE:}
+    city: ${OPERATOR_CITY:}
+    country: ${OPERATOR_COUNTRY:DE}
+    email: ${OPERATOR_EMAIL:}
+    phone: ${OPERATOR_PHONE:}
+    register: ${OPERATOR_REGISTER:}
+    vat-id: ${OPERATOR_VAT_ID:}
+  legal:
+    # True once terms, privacy policy, withdrawal and shipping information are final. No orders
+    # are accepted before.
+    texts-ready: ${LEGAL_TEXTS_READY:false}
   # Bank account shown to customers who pay by bank transfer. Without an IBAN the
   # payment method is not offered and no orders can be placed.
   bank-transfer:
@@ -154,6 +175,8 @@ app:
     # IP addresses in the audit log (security records); the entries themselves stay.
     audit-ip-addresses: 90d
     contact-messages: 365d
+    # Withdrawals from a contract are business letters: six years from the end of the year.
+    withdrawals: 2557d
     # Processed payment webhook deliveries (ids, amounts and statuses only).
     payment-webhook-events: 90d
   # Pages filled in by the backend for the first page load (docs/adr/013-pages-filled-in-by-the-backend.md).
@@ -179,6 +202,17 @@ app:
       period: PT15M
     # Registration, verification re-send and password-reset requests per client IP.
     auth-email:
+      capacity: 5
+      period: PT1H
+    # The same requests per email address (known or not), so nobody's inbox can be flooded.
+    auth-email-address:
+      capacity: 5
+      period: PT1H
+    # Withdrawals from a contract, per client IP and per email address.
+    withdrawal:
+      capacity: 10
+      period: PT1H
+    withdrawal-address:
       capacity: 5
       period: PT1H
     # Cart changes per client IP.

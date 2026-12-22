@@ -106,6 +106,7 @@ describe('customer page', () => {
 describe('inbox', () => {
   const message: ContactMessage = {
     id: 'm1',
+    kind: 'WITHDRAWAL',
     name: 'Lena',
     email: 'lena@example.com',
     subject: 'Amano shrimp',

@@ -526,12 +526,12 @@ payment module                                 order module
 
 | Concern | Approach |
 |---|---|
-| Authentication | Email + password; login requires a verified email address. Server-side session (Spring Session JDBC, 14 days idle timeout), cookie `HttpOnly`, `Secure`, `SameSite=Lax`. Session ID and CSRF token rotated on login. The session holds only the user id and role. Password change/reset and account deletion end the user's other sessions. Sign in with Google (ADR-014): OpenID Connect code flow with PKCE run by the server; accounts are linked by Google's subject id, connected to an existing account only for a Google-verified address; administrators use their password only. |
+| Authentication | Email + password; login requires a verified email address. Server-side session (Spring Session JDBC, 14 days idle timeout, 8 hours for administrators), cookie `HttpOnly`, `Secure`, `SameSite=Lax`. Session ID and CSRF token rotated on login. The session holds only the user id and role. Password change/reset and account deletion end the user's other sessions. Sign in with Google (ADR-014): OpenID Connect code flow with PKCE run by the server; accounts are linked by Google's subject id, connected to an existing account only for a Google-verified address; administrators use their password only. |
 | Why sessions, not JWT | Same-origin SPA; sessions are revocable instantly (logout, password change, admin lock), nothing sensitive is in browser storage, and Spring Security supports them natively. |
 | CSRF | Spring Security CSRF with cookie-to-header pattern (`XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header) for all state-changing requests. |
 | Passwords | `DelegatingPasswordEncoder` with Argon2id; hashes carry an algorithm prefix and are upgraded on login if the algorithm changes. 10–128 characters, no composition rules, a small deny-list of obvious passwords. A check against a breached-password service is a possible later addition. |
 | Authorisation | Roles `CUSTOMER`, `ADMIN`. URL rules (`/api/v1/admin/**` → `ADMIN`) **and** method security (`@PreAuthorize`) on admin services. Ownership checks on every customer resource (no IDOR). |
-| Brute force | Rate limiting per IP and per email address on login; per IP on registration, password reset and the contact form; per user on password confirmations. 15-minute account lock after 10 wrong passwords in a row, reported as a rate limit so it does not reveal that the account exists. |
+| Brute force | Rate limiting per IP and per email address on login; per IP and per email address on registration, password reset and withdrawals; per IP on the contact form (IPv6 per /64); per user on password confirmations. 15-minute account lock after 10 wrong passwords in a row, reported as a rate limit so it does not reveal that the account exists. |
 | Account enumeration | Registration, login, password-reset and email-change responses do not reveal whether an email exists; "not verified" and "locked by an admin" are only shown after the correct password. A dummy hash comparison keeps login timing similar for unknown addresses. |
 | Input | Bean Validation on all DTOs; size limits on everything; Markdown in descriptions rendered with a sanitiser. |
 | Uploads | Admin only; size limit; MIME type detected from content, not the filename; images re-encoded (strips EXIF and payloads); random storage keys. |
@@ -641,6 +641,7 @@ from each other only through those entry points.
 | `/species/:slug` | Species profile with care data | public |
 | `/about`, `/gallery`, `/contact` | Content | public |
 | `/legal/:page` | imprint, privacy, terms, withdrawal, shipping | public |
+| `/withdraw` | Withdraw from a contract | public |
 | `/cart` | Cart | public |
 | `/checkout` | Checkout | customer |
 | `/checkout/confirmation/:orderNumber` | Confirmation | customer |
@@ -765,6 +766,9 @@ SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD
 # App
 APP_BASE_URL, APP_COOKIE_SECURE
 APP_PAGES_SHELL_URL   # e.g. http://frontend:8080/ — where the backend loads the page template (ADR-013)
+# Who runs the shop (no orders can be placed until these are set and LEGAL_TEXTS_READY=true)
+OPERATOR_NAME, OPERATOR_REPRESENTATIVE, OPERATOR_STREET, OPERATOR_POSTAL_CODE, OPERATOR_CITY, OPERATOR_COUNTRY=DE
+OPERATOR_EMAIL, OPERATOR_PHONE, OPERATOR_REGISTER, OPERATOR_VAT_ID, LEGAL_TEXTS_READY=false
 # Orders and bank transfer (no orders can be placed without the bank account)
 BANK_ACCOUNT_HOLDER, BANK_IBAN, BANK_BIC, BANK_NAME
 ORDER_BANK_TRANSFER_PAYMENT_DAYS=7, SHIPPING_HANDLING_DAYS=1
@@ -823,8 +827,8 @@ endpoint (403).
 | R2 | **Duplicate orders** from double-clicks or network retries | Double charge / double stock | `Idempotency-Key` header, unique `(user_id, idempotency_key)`; button disabled while pending |
 | R3 | **SEO of a client-rendered SPA** | Weak organic traffic | Meta + JSON-LD + sitemap; language in the link (ADR-012); public pages filled in per request by the existing backend (ADR-013; no extra server — owner decision). Build-time prerendering was dropped: stock and prices change daily through the admin |
 | R4 | **Live-animal shipping constraints:** heat/frost, weekends, carrier T&Cs (many standard parcel services restrict live animals) | Dead animals, refunds, reputation | Shipping methods flagged for live animals; configurable dispatch weekdays (e.g. Mon–Wed); admin "shipping pause" with message; heat/cold packs as options; confirm carrier before building carrier integrations |
-| R5 | **Legal trade restrictions:** some crayfish are on the EU list of invasive alien species and cannot be sold in the EU | Legal liability | `species.trade_restricted` blocks publishing; per-country restrictions possible later; legal review of the species list |
-| R6 | **German/EU e-commerce law:** Impressum, privacy policy, terms, right of withdrawal (live-animal specifics need legal advice), price display incl. VAT and shipping, "zahlungspflichtig bestellen" button, packaging registration (LUCID), invoice retention (up to 10 years) | Fines, cease-and-desist letters (Abmahnungen) | Legal pages managed as content; checkout copy reviewed by a lawyer; legal-text service considered; orders/invoices retained and anonymised rather than deleted |
+| R5 | **Legal trade restrictions:** some crayfish are on the EU list of invasive alien species and cannot be sold in the EU | Legal liability | `species.trade_restricted` blocks publishing, and species on the EU list can only be saved as restricted (`UnionListSpecies`, to be updated when the EU changes its list); per-country restrictions are not built (open: crayfish to Great Britain, which England and Wales license); legal review of the species list |
+| R6 | **German/EU e-commerce law:** Impressum, privacy policy, terms, right of withdrawal (live-animal specifics need legal advice), price display incl. VAT and shipping, "zahlungspflichtig bestellen" button, packaging registration (LUCID), invoice retention (up to 10 years) | Fines, cease-and-desist letters (Abmahnungen) | Orders are refused until the operator's details and the legal texts are confirmed; online withdrawal function; previous prices checked against a 30-day price record; terms and withdrawal links in the order confirmation; legal texts still to be written; checkout copy reviewed by a lawyer; legal-text service considered; orders/invoices retained and anonymised rather than deleted |
 | R7 | **VAT rate for live invertebrates** and possible small-business (Kleinunternehmer) status | Wrong invoices | Tax rate stored per product (`tax_rate_bps`); confirm with a tax adviser before launch |
 | R8 | **Money rounding** with percentage coupons and mixed tax rates | Off-by-one-cent totals, mismatched invoices | Integer cents, one calculator, documented rounding, proportional discount allocation, property-based tests |
 | R9 | **Session + CSRF with a SPA** across dev ports | Login "works locally but not in prod" | Same origin in all environments (Vite proxy in dev, Caddy in prod); cookie settings via env |

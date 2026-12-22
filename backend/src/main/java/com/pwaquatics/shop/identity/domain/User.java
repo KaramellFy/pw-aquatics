@@ -126,6 +126,22 @@ public class User extends AbstractEntity {
         verifyEmail(now);
     }
 
+    /**
+     * Someone registers again with this address, which was never confirmed. Nobody has proven that
+     * the first registration came from the owner, so its password and details are dropped; the
+     * emailed link lets the owner choose a password.
+     */
+    public void registerAgain(String firstName, String lastName, String locale, boolean marketingOptIn, Instant now) {
+        if (emailVerifiedAt != null) {
+            throw new IllegalStateException("A confirmed account cannot be registered again");
+        }
+        passwordHash = null;
+        failedLoginAttempts = 0;
+        lockedUntil = null;
+        updateProfile(firstName, lastName, null, marketingOptIn, now);
+        setLocale(locale, now);
+    }
+
     public boolean isActive() {
         return status == UserStatus.ACTIVE;
     }

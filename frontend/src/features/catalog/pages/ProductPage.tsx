@@ -6,7 +6,7 @@ import { SwapText } from '@/components/motion/SwapText';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
-import { Price } from '@/components/ui/Price';
+import { PreviousPriceNote, Price } from '@/components/ui/Price';
 import { StatusPage } from '@/app/pages/StatusPage';
 import { ApiError } from '@/lib/api/client';
 import { useIntlLocale } from '@/lib/i18n';
@@ -121,6 +121,7 @@ function ProductView({ product }: { product: ProductDetail }) {
                   </SwapText>
                 </div>
               )}
+              <PreviousPriceNote price={variant?.compareAtPrice} className="mt-1 text-sm" />
               <p className="mt-1 text-sm text-muted">
                 <Trans
                   i18nKey="product.priceNote"

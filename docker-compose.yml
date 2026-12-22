@@ -52,6 +52,18 @@ services:
       APP_COOKIE_SECURE: ${APP_COOKIE_SECURE:-false}
       APP_ADMIN_BOOTSTRAP_EMAIL: ${APP_ADMIN_BOOTSTRAP_EMAIL:-}
       APP_ADMIN_BOOTSTRAP_PASSWORD: ${APP_ADMIN_BOOTSTRAP_PASSWORD:-}
+      # Who runs the shop; passed through only when set in .env (the dev profile has a fake one).
+      OPERATOR_NAME:
+      OPERATOR_REPRESENTATIVE:
+      OPERATOR_STREET:
+      OPERATOR_POSTAL_CODE:
+      OPERATOR_CITY:
+      OPERATOR_COUNTRY:
+      OPERATOR_EMAIL:
+      OPERATOR_PHONE:
+      OPERATOR_REGISTER:
+      OPERATOR_VAT_ID:
+      LEGAL_TEXTS_READY:
       # Bank account for payment by bank transfer. Passed through only when set in .env;
       # otherwise the dev profile's clearly fake account is used.
       BANK_ACCOUNT_HOLDER:

@@ -19,6 +19,7 @@ import com.pwaquatics.shop.support.IntegrationTest;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -30,6 +31,7 @@ class AuthApiTest {
     @Autowired AuthFixture auth;
     @Autowired UserRepository users;
     @Autowired AuditLogRepository auditLog;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     void registrationRequiresEmailVerificationBeforeLogin() throws Exception {
@@ -219,6 +221,72 @@ class AuthApiTest {
                 .andExpect(status().isUnprocessableContent());
         assertThat(auth.emailsTo(email)).last()
                 .satisfies(mail -> assertThat(mail.getPayload().subject()).contains("password was changed"));
+    }
+
+    @Test
+    void aStrangersEarlierRegistrationDoesNotLeaveTheirPasswordBehind() throws Exception {
+        String email = uniqueEmail();
+        auth.register(email); // a stranger who knows only the address
+        String strangersLink = auth.latestToken(email);
+
+        // The owner registers: whoever reads the inbox chooses the password.
+        mvc.perform(json(post("/api/v1/auth/register"), """
+                        {"email":"%s","password":"the-owners-password","firstName":"Olga","lastName":"Owner"}
+                        """.formatted(email)))
+                .andExpect(status().isAccepted());
+        assertThat(users.findByEmail(email).orElseThrow().hasPassword()).isFalse();
+        assertThat(auth.emailsTo(email)).last().satisfies(mail -> assertThat(mail.getPayload().body())
+                .startsWith("Hello Olga,").contains("/reset-password?token="));
+        mvc.perform(json(post("/api/v1/auth/verify-email"), "{\"token\":\"%s\"}".formatted(strangersLink)))
+                .andExpect(status().isUnprocessableContent());
+
+        // Asking for the link again sends the same kind of link.
+        mvc.perform(json(post("/api/v1/auth/resend-verification"), "{\"email\":\"%s\"}".formatted(email)))
+                .andExpect(status().isAccepted());
+        mvc.perform(json(post("/api/v1/auth/reset-password"),
+                        "{\"token\":\"%s\",\"newPassword\":\"the-owners-password\"}".formatted(auth.latestToken(email))))
+                .andExpect(status().isNoContent());
+
+        login(email, PASSWORD).andExpect(status().isUnauthorized());
+        login(email, "the-owners-password").andExpect(status().isOk());
+    }
+
+    @Test
+    void namesThatCarryLinksAreNotSentToStrangers() throws Exception {
+        String email = uniqueEmail();
+        mvc.perform(json(post("/api/v1/auth/register"), """
+                        {"email":"%s","password":"%s","firstName":"Win money at evil.example/win","lastName":"X"}
+                        """.formatted(email, PASSWORD)))
+                .andExpect(status().isAccepted());
+        assertThat(auth.emailsTo(email)).singleElement().satisfies(mail ->
+                assertThat(mail.getPayload().body()).startsWith("Hello,").doesNotContain("evil.example"));
+    }
+
+    @Test
+    void emailsToOneAddressAreLimitedWhereverTheyAreRequestedFrom() throws Exception {
+        String email = uniqueEmail();
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(json(post("/api/v1/auth/forgot-password"), "{\"email\":\"%s\"}".formatted(email)))
+                    .andExpect(status().isAccepted());
+        }
+        mvc.perform(json(post("/api/v1/auth/forgot-password"), "{\"email\":\"%s\"}".formatted(email)))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void administratorsAreSignedOutSoonerThanCustomers() throws Exception {
+        String customer = uniqueEmail();
+        auth.registeredSession(customer);
+        String admin = uniqueEmail();
+        auth.adminSession(admin);
+
+        assertThat(sessionTimeout(customer)).isEqualTo(14 * 24 * 3600);
+        assertThat(sessionTimeout(admin)).isEqualTo(8 * 3600);
+    }
+
+    private int sessionTimeout(String email) {
+        return jdbc.queryForObject("SELECT max(max_inactive_interval) FROM spring_session WHERE principal_name = ?",
+                Integer.class, users.findByEmail(email).orElseThrow().getId().toString());
     }
 
     @Test

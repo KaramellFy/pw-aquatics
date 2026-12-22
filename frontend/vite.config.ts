@@ -53,7 +53,8 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    sourcemap: true,
+    // Not published: source maps would hand everyone our commented source code.
+    sourcemap: false,
   },
   test: {
     environment: 'jsdom',

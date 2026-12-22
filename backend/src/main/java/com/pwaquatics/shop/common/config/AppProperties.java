@@ -30,6 +30,8 @@ public record AppProperties(
         @Valid @NotNull Security security,
         @Valid @NotNull Shipping shipping,
         @Valid @NotNull Orders orders,
+        @Valid @NotNull Operator operator,
+        @Valid @NotNull Legal legal,
         @Valid @NotNull BankTransfer bankTransfer,
         @Valid @NotNull Stripe stripe,
         @Valid @NotNull PayPal paypal,
@@ -51,12 +53,18 @@ public record AppProperties(
     /** Media storage: local directory served under {@code publicPath}. */
     public record Media(@NotBlank String localPath, @NotBlank String publicPath) {}
 
-    /** Login protection and lifetimes of emailed one-time links. */
+    /**
+     * Login protection and lifetimes of emailed one-time links.
+     *
+     * @param adminSessionTimeout idle time after which an administrator is signed out (customers:
+     *     {@code spring.session.timeout})
+     */
     public record Security(
             @Min(1) int maxFailedLogins,
             @NotNull Duration lockDuration,
             @NotNull Duration verificationTokenTtl,
-            @NotNull Duration passwordResetTokenTtl) {}
+            @NotNull Duration passwordResetTokenTtl,
+            @NotNull Duration adminSessionTimeout) {}
 
     /**
      * @param handlingDays days needed before a parcel can leave (0 = orders can ship the same day)
@@ -98,9 +106,53 @@ public record AppProperties(
      *
      * @param bankTransferPaymentDays days (until the end of the day) to transfer the money
      * @param cardPaymentMinutes minutes to complete an online payment that was started
+     * @param maxUnpaidPerCustomer unpaid orders one customer can have at a time, so nobody can
+     *     reserve the whole stock without paying
      */
     public record Orders(
-            @Min(1) @Max(60) int bankTransferPaymentDays, @Min(15) @Max(1440) int cardPaymentMinutes) {}
+            @Min(1) @Max(60) int bankTransferPaymentDays,
+            @Min(15) @Max(1440) int cardPaymentMinutes,
+            @Min(1) @Max(100) int maxUnpaidPerCustomer) {}
+
+    /**
+     * Who runs the shop, as the law requires it to be shown (§ 5 DDG): on the legal notice and in
+     * the emails about orders. Without the required details no orders are accepted.
+     *
+     * @param name the company's full name with its legal form, or the owner's first and last name
+     * @param representative who represents a company (e.g. the managing director), if any
+     * @param street street and house number; a P.O. box is not enough
+     * @param country ISO 3166-1 alpha-2 code
+     * @param register register court and number, if registered (e.g. "Amtsgericht Berlin, HRB 1")
+     * @param vatId VAT identification number, if any
+     */
+    public record Operator(
+            String name,
+            String representative,
+            String street,
+            String postalCode,
+            String city,
+            @Pattern(regexp = "[A-Z]{2}") String country,
+            String email,
+            String phone,
+            String register,
+            String vatId) {
+
+        public boolean isConfigured() {
+            return !blank(name) && !blank(street) && !blank(postalCode) && !blank(city) && !blank(country)
+                    && !blank(email) && !blank(phone);
+        }
+
+        private static boolean blank(String value) {
+            return value == null || value.isBlank();
+        }
+    }
+
+    /**
+     * @param textsReady the owner confirms that terms, privacy policy, withdrawal and shipping
+     *     information on the site are final. Customers accept them with every order, so no orders
+     *     are accepted before.
+     */
+    public record Legal(boolean textsReady) {}
 
     /**
      * The shop's bank account, shown to customers who pay by bank transfer. Without an
@@ -225,6 +277,8 @@ public record AppProperties(
      * @param auditIpAddresses IP addresses in the audit log are erased after this period; the
      *     entries themselves stay
      * @param contactMessages contact form messages are deleted after this period
+     * @param withdrawals withdrawals from a contract: business letters, kept as long as commercial
+     *     law requires
      * @param paymentWebhookEvents processed payment webhook deliveries (no personal data; kept
      *     to recognise repeated deliveries and to trace payment problems)
      */
@@ -233,6 +287,7 @@ public record AppProperties(
             @NotNull Duration failedEmails,
             @NotNull Duration auditIpAddresses,
             @NotNull Duration contactMessages,
+            @NotNull Duration withdrawals,
             @NotNull Duration paymentWebhookEvents) {}
 
     /** Optional first administrator, created at startup when no admin exists yet. */
@@ -241,6 +296,11 @@ public record AppProperties(
         public boolean isConfigured() {
             return email != null && !email.isBlank() && password != null && !password.isBlank();
         }
+    }
+
+    /** Orders are only accepted once customers can see who sells to them and on which terms. */
+    public boolean isOpenForOrders() {
+        return operator.isConfigured() && legal.textsReady();
     }
 
     /** A token bucket: {@code capacity} requests per {@code period}. */

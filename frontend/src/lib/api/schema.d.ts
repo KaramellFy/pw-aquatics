@@ -306,6 +306,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/withdrawals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw from a contract; always accepted, an acknowledgement email follows */
+        post: operations["submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/stripe/intents": {
         parameters: {
             query?: never;
@@ -367,7 +384,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Send a message through the contact form */
-        post: operations["submit"];
+        post: operations["submit_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2031,6 +2048,7 @@ export interface components {
             packSize: number;
             price: components["schemas"]["Money"];
             compareAtPrice: components["schemas"]["Money"] | null;
+            lowestRecentPrice: components["schemas"]["Money"] | null;
             active: boolean;
             /** Format: int32 */
             sortOrder: number;
@@ -2426,6 +2444,17 @@ export interface components {
             shipping?: boolean;
             billing?: boolean;
         };
+        WithdrawalRequest: {
+            name: string;
+            /** Format: email */
+            email: string;
+            orderNumber: string;
+            items?: string | null;
+        };
+        WithdrawalReceiptView: {
+            /** Format: date-time */
+            receivedAt: string;
+        };
         CardPaymentRequest: {
             orderNumber: string;
         };
@@ -2711,6 +2740,8 @@ export interface components {
         ContactMessageView: {
             /** Format: uuid */
             id: string;
+            /** @enum {string} */
+            kind: "MESSAGE" | "WITHDRAWAL";
             name: string;
             email: string;
             subject: string;
@@ -2782,6 +2813,18 @@ export interface components {
             care: components["schemas"]["CareView"];
             languages: string[];
         };
+        OperatorView: {
+            name: string;
+            representative: string | null;
+            street: string;
+            postalCode: string;
+            city: string;
+            countryCode: string;
+            email: string;
+            phone: string;
+            register: string | null;
+            vatId: string | null;
+        };
         ShippingPauseNotice: {
             message: string | null;
             /** Format: date */
@@ -2789,6 +2832,7 @@ export interface components {
         };
         ShopInfoView: {
             shippingPause: components["schemas"]["ShippingPauseNotice"] | null;
+            operator: components["schemas"]["OperatorView"] | null;
         };
         CategoryRef: {
             slug: string;
@@ -4031,6 +4075,30 @@ export interface operations {
             };
         };
     };
+    submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawalRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WithdrawalReceiptView"];
+                };
+            };
+        };
+    };
     startCardPayment: {
         parameters: {
             query?: never;
@@ -4103,7 +4171,7 @@ export interface operations {
             };
         };
     };
-    submit: {
+    submit_1: {
         parameters: {
             query?: never;
             header?: never;

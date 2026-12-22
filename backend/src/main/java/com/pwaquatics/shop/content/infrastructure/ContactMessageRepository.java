@@ -19,6 +19,6 @@ public interface ContactMessageRepository extends JpaRepository<ContactMessage, 
     long countByStatus(ContactMessageStatus status);
 
     @Modifying
-    @Query(value = "DELETE FROM contact_messages WHERE created_at < :cutoff", nativeQuery = true)
-    int deleteCreatedBefore(@Param("cutoff") Instant cutoff);
+    @Query(value = "DELETE FROM contact_messages WHERE kind = :kind AND created_at < :cutoff", nativeQuery = true)
+    int deleteCreatedBefore(@Param("kind") String kind, @Param("cutoff") Instant cutoff);
 }

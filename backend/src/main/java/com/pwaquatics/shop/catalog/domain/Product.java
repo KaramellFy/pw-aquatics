@@ -318,7 +318,7 @@ public class Product extends AbstractEntity {
     }
 
     /**
-     * An unpublished copy without stock and photos, e.g. for a new colour or grade of the same
+     * An unpublished copy without stock, photos and previous prices (the copy was never sold at them), e.g. for a new colour or grade of the same
      * animal. Photos are not shared, so deleting one product's photo never affects the other.
      *
      * @param skuFor the SKU each copied pack size gets
@@ -333,7 +333,7 @@ public class Product extends AbstractEntity {
                 category, species, grade, new LinkedHashSet<>(colours), now);
         for (ProductVariant variant : variants) {
             ProductVariant copied = copy.addVariant(skuFor.apply(variant.getSku()), variant.getName(),
-                    variant.getNameDe(), variant.getPackSize(), variant.getPriceCents(), variant.getCompareAtPriceCents());
+                    variant.getNameDe(), variant.getPackSize(), variant.getPriceCents(), null);
             if (!variant.isActive()) {
                 copied.update(copied.getSku(), copied.getName(), copied.getNameDe(), copied.getPackSize(),
                         copied.getPriceCents(), copied.getCompareAtPriceCents(), false);

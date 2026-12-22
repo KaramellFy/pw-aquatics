@@ -25,6 +25,10 @@ public class ContactMessage extends AbstractEntity {
     @Column(nullable = false, length = 5000)
     private String message;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, updatable = false)
+    private ContactMessageKind kind = ContactMessageKind.MESSAGE;
+
     @Column(name = "order_number", length = 20)
     private String orderNumber;
 
@@ -47,6 +51,14 @@ public class ContactMessage extends AbstractEntity {
         this.createdAt = createdAt;
     }
 
+    /** A customer's withdrawal from a contract; kept longer than ordinary messages. */
+    public static ContactMessage withdrawal(
+            String name, String email, String subject, String statement, String orderNumber, Instant createdAt) {
+        ContactMessage message = new ContactMessage(name, email, subject, statement, orderNumber, createdAt);
+        message.kind = ContactMessageKind.WITHDRAWAL;
+        return message;
+    }
+
     /** The owner has read, answered or dismissed the message (or put it back to new). */
     public void changeStatus(ContactMessageStatus status) {
         this.status = status;
@@ -66,6 +78,10 @@ public class ContactMessage extends AbstractEntity {
 
     public String getMessage() {
         return message;
+    }
+
+    public ContactMessageKind getKind() {
+        return kind;
     }
 
     public String getOrderNumber() {

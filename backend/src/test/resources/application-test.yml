@@ -12,6 +12,15 @@ app:
     iban: DE00 0000 0000 0000 0000 00
     bic: TESTDEFFXXX
     bank-name: Test Bank
+  operator:
+    name: PW Aquatics Test
+    street: Teststraße 1
+    postal-code: "00000"
+    city: Teststadt
+    email: operator@test.local
+    phone: +49 000 000000
+  legal:
+    texts-ready: true
   # Fake test-mode keys: tests never talk to Stripe (FakeStripeGateway), but the webhook
   # signature check runs for real with this secret.
   stripe:

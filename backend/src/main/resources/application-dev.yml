@@ -13,6 +13,16 @@ app:
     iban: ${BANK_IBAN:DE00 0000 0000 0000 0000 00}
     bic: ${BANK_BIC:DEVBDEFFXXX}
     bank-name: ${BANK_NAME:Development Bank}
+  # Obviously fake operator, so orders can be tried out locally.
+  operator:
+    name: ${OPERATOR_NAME:PW Aquatics (dev)}
+    street: ${OPERATOR_STREET:Musterstraße 1}
+    postal-code: ${OPERATOR_POSTAL_CODE:00000}
+    city: ${OPERATOR_CITY:Musterstadt}
+    email: ${OPERATOR_EMAIL:dev@localhost}
+    phone: ${OPERATOR_PHONE:+49 000 000000}
+  legal:
+    texts-ready: true
 
 springdoc:
   api-docs:

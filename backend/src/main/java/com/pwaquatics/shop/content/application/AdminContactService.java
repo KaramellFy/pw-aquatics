@@ -71,7 +71,7 @@ public class AdminContactService {
     }
 
     private ContactMessageView view(ContactMessage message) {
-        return new ContactMessageView(message.getId(), message.getName(), message.getEmail(), message.getSubject(),
+        return new ContactMessageView(message.getId(), message.getKind(), message.getName(), message.getEmail(), message.getSubject(),
                 message.getMessage(), message.getOrderNumber(), message.getStatus(), message.getCreatedAt());
     }
 }

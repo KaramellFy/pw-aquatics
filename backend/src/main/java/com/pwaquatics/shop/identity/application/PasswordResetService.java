@@ -56,7 +56,9 @@ public class PasswordResetService {
     @Transactional
     public void requestReset(String rawEmail, String clientIp) {
         rateLimiter.consume(RegistrationService.RATE_LIMIT, clientIp);
-        users.findByEmail(EmailAddress.normalise(rawEmail))
+        String email = EmailAddress.normalise(rawEmail);
+        rateLimiter.consume(RegistrationService.ADDRESS_RATE_LIMIT, email);
+        users.findByEmail(email)
                 .filter(User::isActive)
                 .ifPresent(user -> {
                     String token = tokens.issue(
@@ -79,6 +81,8 @@ public class PasswordResetService {
         Instant now = clock.instant();
         user.changePassword(passwordEncoder.encode(newPassword), now);
         user.verifyEmail(now);
+        // A pending email change may have been started by whoever knew the old password.
+        tokens.deleteAllFor(user);
         outbox.enqueueEmail(emails.passwordChanged(user));
         audit.recordUserAction(user.getId(), "USER_PASSWORD_RESET", clientIp);
         return user.getId();

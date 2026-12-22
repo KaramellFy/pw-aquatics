@@ -163,6 +163,29 @@ class AccountApiTest {
     }
 
     @Test
+    void aPasswordResetCancelsAPendingEmailChange() throws Exception {
+        String email = uniqueEmail();
+        Cookie thief = auth.registeredSession(email);
+        String thiefsAddress = uniqueEmail();
+        mvc.perform(json(put("/api/v1/account/email"), """
+                        {"newEmail":"%s","currentPassword":"%s"}
+                        """.formatted(thiefsAddress, PASSWORD)).cookie(thief))
+                .andExpect(status().isAccepted());
+        String takeover = auth.latestToken(thiefsAddress);
+
+        mvc.perform(json(post("/api/v1/auth/forgot-password"), "{\"email\":\"%s\"}".formatted(email)))
+                .andExpect(status().isAccepted());
+        mvc.perform(json(post("/api/v1/auth/reset-password"),
+                        "{\"token\":\"%s\",\"newPassword\":\"a-brand-new-password\"}".formatted(auth.latestToken(email))))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(json(post("/api/v1/auth/verify-email"), "{\"token\":\"%s\"}".formatted(takeover)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("TOKEN_INVALID"));
+        assertThat(users.findByEmail(email)).isPresent();
+    }
+
+    @Test
     void emailChangeToATakenAddressSendsNothingAndLooksTheSame() throws Exception {
         String taken = uniqueEmail();
         auth.registeredSession(taken);
