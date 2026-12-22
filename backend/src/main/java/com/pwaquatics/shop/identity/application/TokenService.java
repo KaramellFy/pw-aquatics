@@ -50,8 +50,7 @@ class TokenService {
         Instant now = clock.instant();
         UserToken token = tokens.findByTokenHash(hash(rawToken == null ? "" : rawToken))
                 .filter(candidate -> allowedTypes.contains(candidate.getType()) && candidate.isUsable(now))
-                .orElseThrow(() -> new BusinessRuleException(
-                        "TOKEN_INVALID", "This link is invalid or has expired. Please request a new one."));
+                .orElseThrow(TokenService::invalid);
         token.markUsed(now);
         return token;
     }
@@ -59,6 +58,11 @@ class TokenService {
     @Transactional(propagation = Propagation.MANDATORY)
     void deleteAllFor(User user) {
         tokens.deleteByUser(user.getId());
+    }
+
+    static BusinessRuleException invalid() {
+        return new BusinessRuleException(
+                "TOKEN_INVALID", "This link is invalid or has expired. Please request a new one.");
     }
 
     static String hash(String rawToken) {

@@ -11,6 +11,8 @@ export const legalNavigation = [
   { to: '/legal/privacy', labelKey: 'legal.pages.privacy.title' },
   { to: '/legal/terms', labelKey: 'legal.pages.terms.title' },
   { to: '/legal/withdrawal', labelKey: 'legal.pages.withdrawal.title' },
+  // Required on every page while a withdrawal period may be running (§ 356a BGB).
+  { to: '/withdraw', labelKey: 'withdraw.link' },
 ] as const;
 
 /** Category landing links; slugs must match the backend category slugs (Phase 2). */

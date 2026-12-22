@@ -229,6 +229,7 @@ describe('product editor', () => {
           packSize: 10,
           price: money(3490),
           compareAtPrice: money(3900),
+          lowestRecentPrice: money(3900),
           active: true,
           sortOrder: 0,
         },

@@ -29,6 +29,10 @@ npm run dev
 Open http://localhost:5173. Emails sent by the shop appear in Mailpit at http://localhost:8025.
 See [AGENTS.md](AGENTS.md#5-commands) for test, lint and build commands.
 
+**Before taking real orders:** the shop refuses every order until the `OPERATOR_*` values (who runs
+the shop, shown on the legal notice) are set and `LEGAL_TEXTS_READY=true` confirms that terms,
+privacy policy, withdrawal and shipping information are final. The dev profile uses a fake operator.
+
 **Card payments (optional):** put Stripe **test** keys into `.env` (`STRIPE_SECRET_KEY`,
 `STRIPE_PUBLISHABLE_KEY`) and forward Stripe's events to the local API with the
 [Stripe CLI](https://docs.stripe.com/stripe-cli):

@@ -313,6 +313,20 @@ CREATE TABLE product_variants (
 );
 CREATE INDEX idx_product_variants_product ON product_variants (product_id);
 
+-- Every price a pack size was on sale at (§ 11 PAngV). One open row per pack size on sale;
+-- written by catalog.application.admin.PriceHistory only.
+CREATE TABLE variant_prices (
+    id           uuid PRIMARY KEY,
+    variant_id   uuid        NOT NULL REFERENCES product_variants (id) ON DELETE CASCADE,
+    pack_size    integer     NOT NULL CHECK (pack_size > 0),
+    price_cents  bigint      NOT NULL CHECK (price_cents >= 0),
+    valid_from   timestamptz NOT NULL,
+    valid_until  timestamptz,                            -- NULL = still on sale at this price
+    CHECK (valid_until IS NULL OR valid_until >= valid_from)
+);
+CREATE INDEX idx_variant_prices_variant ON variant_prices (variant_id, valid_until);
+CREATE UNIQUE INDEX uq_variant_prices_current ON variant_prices (variant_id) WHERE valid_until IS NULL;
+
 CREATE TABLE product_images (
     id          uuid PRIMARY KEY,
     product_id  uuid         NOT NULL REFERENCES products(id) ON DELETE CASCADE,
@@ -786,6 +800,7 @@ CREATE INDEX idx_gallery_images_created_by ON gallery_images (created_by);
 
 CREATE TABLE contact_messages (
     id            uuid PRIMARY KEY,
+    kind          varchar(20)   NOT NULL DEFAULT 'MESSAGE' CHECK (kind IN ('MESSAGE', 'WITHDRAWAL')),
     name          varchar(150)  NOT NULL,
     email         citext        NOT NULL,
     subject       varchar(200)  NOT NULL,
@@ -794,7 +809,8 @@ CREATE TABLE contact_messages (
     status        varchar(20)   NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'READ', 'ANSWERED', 'SPAM')),
     created_at    timestamptz   NOT NULL DEFAULT now()
 );
-CREATE INDEX idx_contact_messages_status ON contact_messages (status, created_at DESC);
+CREATE INDEX idx_contact_messages_status    ON contact_messages (status, created_at DESC);
+CREATE INDEX idx_contact_messages_retention ON contact_messages (kind, created_at);
 ```
 
 Notes: uploads go through `media.ImageService` (re-encoded to WebP, metadata stripped,
@@ -975,10 +991,12 @@ adviser.
 | Cart | `carts`, `cart_items` (variant ids only); guest carts via a random cookie, only its hash stored | Art. 6(1)(b) | Guest: 30 days after the last change; customer: with the account |
 | Orders: email, language, items, prices, address snapshots, customer note, time of accepting the terms | `orders`, `order_items`, `order_addresses`, `order_status_history` | Contract Art. 6(1)(b); retention duty Art. 6(1)(c) with § 147 AO / § 257 HGB | Statutory retention (8 years for accounting vouchers, 6 years for business letters — period to be confirmed by the tax adviser); kept after account deletion; anonymisation job not built yet |
 | Stock ledger | `stock_movements` (order id, no personal data) | Inventory | Permanent |
-| Sessions | `spring_session` (user id and role only) | Login, Art. 6(1)(b) | 14 days without activity; deleted by Spring Session |
+| Sessions | `spring_session` (user id and role only) | Login, Art. 6(1)(b) | 14 days without activity (administrators: 8 hours); deleted by Spring Session |
 | One-time tokens (verify email, reset password, change email) | `user_tokens` (SHA-256 hash only) | Art. 6(1)(b) | 7 days after expiry |
 | Emails to be sent | `outbox_messages` | Delivery of transactional emails | Text erased as soon as the email is sent; row deleted after 30 days (`app.retention.sent-emails`), undeliverable ones after 30 days |
 | Contact form messages: name, email, message | `contact_messages` (+ the email to the shop inbox) | Answering the enquiry, Art. 6(1)(b)/(f) | 365 days (`app.retention.contact-messages`); copies in the shop mailbox follow the mailbox's own rules |
+| Withdrawals from a contract: name, email, order number, items, time received | `contact_messages` with `kind = 'WITHDRAWAL'` (+ the email to the shop inbox) | Handling and proving the withdrawal, Art. 6(1)(c) with § 356a BGB, (f) | 7 years (`app.retention.withdrawals`; period to be confirmed by the legal adviser); kept after account deletion |
+| Price history of pack sizes | `variant_prices` (no personal data) | Proof of previous prices (§ 11 PAngV) | With the pack size |
 | Audit log: who did what, when; IP address | `audit_log` | Security, Art. 6(1)(f) | IP address erased after 90 days (`app.retention.audit-ip-addresses`); entries stay |
 | Card payments: Stripe PaymentIntent id, amount, status, refunded amount, method (`card`), decline code — no card or billing details | `payments` | Contract Art. 6(1)(b); accounting Art. 6(1)(c) | With the order (statutory retention) |
 | PayPal payments: PayPal order and capture ids, amount, status, refunded amount, decline reason — no PayPal account, payer name or email | `payments` | Contract Art. 6(1)(b); accounting Art. 6(1)(c) | With the order (statutory retention) |

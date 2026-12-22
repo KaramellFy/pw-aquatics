@@ -296,9 +296,14 @@ webhooks are harmless, no card data is stored or logged anywhere.
   `sitemap.xml` ✅, `robots.txt` ✅, canonical URLs ✅, structured data ✅ (return policy and
   shipping details once the legal texts are final). At launch: real domain, Google Search
   Console, sitemap submitted, Rich Results test.
-- **Legal (with lawyer/legal-text service):** Impressum, privacy policy,
+- **Legal, built:** legal notice from `OPERATOR_*`, no orders until it and the legal texts are
+  confirmed (`LEGAL_TEXTS_READY`), withdrawal function (`/withdraw`, § 356a BGB), 30-day
+  lowest-price check, order button with "obligation to pay" in English, legal links in the
+  order confirmation, EU invasive species list check.
+- **Legal (with lawyer/legal-text service):** privacy policy,
   terms (AGB), withdrawal policy incl. live-animal specifics, shipping and
-  live-arrival conditions, checkout wording, price display. No cookie banner is
+  live-arrival conditions, checkout wording, price display. Whether crayfish may be sent to
+  Great Britain (licence duty in England and Wales). No cookie banner is
   needed while the shop only sets strictly necessary cookies (docs/DATABASE.md §6).
 - **Data protection (owner, with adviser):** record of processing activities
   (GDPR Art. 30, based on docs/DATABASE.md §6), data processing agreements (Art. 28)

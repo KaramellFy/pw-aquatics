@@ -7,9 +7,11 @@ import com.pwaquatics.shop.notification.application.OutboxService;
 import com.pwaquatics.shop.notification.domain.EmailMessage;
 import com.pwaquatics.shop.security.ratelimit.RateLimiter;
 import java.time.Clock;
+import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Stores contact messages and notifies the shop inbox. */
@@ -36,6 +38,28 @@ public class ContactService {
         this.rateLimiter = rateLimiter;
         this.properties = properties;
         this.clock = clock;
+    }
+
+    /**
+     * Files a customer's withdrawal from a contract in the inbox and tells the shop. The caller has
+     * checked the request; nothing is ever dropped here, because the statement counts from the
+     * moment it was sent.
+     *
+     * @param hint for the shop owner: whether the statement fits an order
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void fileWithdrawal(
+            String name, String email, String orderNumber, String statement, String hint, Instant receivedAt) {
+        String subject = "Withdrawal / Widerruf: order " + orderNumber;
+        repository.save(ContactMessage.withdrawal(
+                name, email, subject, hint + "\n\n" + statement, orderNumber, receivedAt));
+        outbox.enqueueEmail(new EmailMessage(properties.mail().shopInbox(), email, subject, """
+                A customer has withdrawn from a contract. It counts from the moment it arrived, so please deal with it promptly.
+
+                %s
+
+                %s
+                """.formatted(hint, statement)));
     }
 
     /**

@@ -139,7 +139,7 @@ class AdminProductApiTest {
                 .andExpect(jsonPath("$.variants[0].sku").value(("JB-" + suffix + "-1").toUpperCase()))
                 .andExpect(jsonPath("$.variants[0].price.amount").value(390));
         mvc.perform(json(post("/api/v1/admin/products/" + id + "/variants"),
-                        variantBody("JB-" + suffix + "-10", "10 animals", 10, 3490, 3900L, true)).cookie(admin))
+                        variantBody("JB-" + suffix + "-10", "10 animals", 10, 3490, null, true)).cookie(admin))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.variants", hasSize(2)))
                 .andExpect(jsonPath("$.publishProblems").value(contains("NO_IMAGE")));
@@ -401,6 +401,63 @@ class AdminProductApiTest {
                 .andExpect(jsonPath("$.html", containsString("<strong>Bold</strong>")))
                 .andExpect(jsonPath("$.html", containsString("&lt;script&gt;")))
                 .andExpect(jsonPath("$.html", org.hamcrest.Matchers.not(containsString("javascript:"))));
+    }
+
+    @Test
+    void aPreviousPriceMustBeTheLowestOfTheLast30Days() throws Exception {
+        String suffix = unique();
+        String id = createProduct(mvc, admin, "Sale " + suffix, categoryId, null);
+        // Never sold at 1000: nothing to compare with.
+        mvc.perform(json(post("/api/v1/admin/products/" + id + "/variants"),
+                        variantBody("SALE-" + suffix, "1 animal", 1, 800, 1000L, true)).cookie(admin))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("COMPARE_AT_PRICE_NOT_LOWEST"));
+
+        String variant = read(mvc.perform(json(post("/api/v1/admin/products/" + id + "/variants"),
+                        variantBody("SALE-" + suffix, "1 animal", 1, 1000, null, true)).cookie(admin))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.variants[0].lowestRecentPrice").doesNotExist())
+                .andReturn(), "$.variants[0].id");
+        upload(id, photo(900, 700), "Shrimp");
+        publish(id).andExpect(status().isOk())
+                .andExpect(jsonPath("$.variants[0].lowestRecentPrice.amount").value(1000));
+
+        // Raised for the show, then "reduced": the lowest price counts, not the last one.
+        price(id, variant, suffix, 1500, null).andExpect(status().isOk());
+        price(id, variant, suffix, 900, 1500L).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("COMPARE_AT_PRICE_NOT_LOWEST"));
+        price(id, variant, suffix, 900, 1000L).andExpect(status().isOk());
+        // Reduced further in steps: the price from before the first step stays.
+        price(id, variant, suffix, 700, 1000L).andExpect(status().isOk());
+        // Raised again, the reduction is a new one, and 700 was the lowest price.
+        price(id, variant, suffix, 800, 1000L).andExpect(status().isUnprocessableContent());
+        price(id, variant, suffix, 800, null).andExpect(status().isOk());
+
+        // 31 days later the old prices no longer count.
+        jdbc.update("""
+                UPDATE variant_prices SET valid_from = valid_from - interval '31 days',
+                       valid_until = valid_until - interval '31 days'
+                WHERE variant_id = ?::uuid
+                """, variant);
+        price(id, variant, suffix, 750, 800L).andExpect(status().isOk());
+
+        // Another pack size is another offer.
+        mvc.perform(json(put("/api/v1/admin/products/" + id + "/variants/" + variant),
+                        variantBody("SALE-" + suffix, "2 animals", 2, 750, 800L, true)).cookie(admin))
+                .andExpect(status().isUnprocessableContent());
+
+        // Off sale and back: the reduction has to be shown again as a new one.
+        mvc.perform(post("/api/v1/admin/products/" + id + "/archive").cookie(admin).with(csrf()))
+                .andExpect(status().isOk());
+        publish(id).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("COMPARE_AT_PRICE_NOT_LOWEST"));
+        price(id, variant, suffix, 750, null).andExpect(status().isOk());
+        publish(id).andExpect(status().isOk());
+    }
+
+    private ResultActions price(String id, String variant, String suffix, long cents, Long previous) throws Exception {
+        return mvc.perform(json(put("/api/v1/admin/products/" + id + "/variants/" + variant),
+                variantBody("SALE-" + suffix, "1 animal", 1, cents, previous, true)).cookie(admin));
     }
 
     private ResultActions publish(String id) throws Exception {

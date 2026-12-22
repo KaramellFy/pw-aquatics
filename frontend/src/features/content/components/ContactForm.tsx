@@ -152,7 +152,7 @@ export function ContactForm() {
           <Trans
             i18nKey="contact.form.privacyNotice"
             components={{
-              privacyLink: <Link to="/legal/datenschutz" className="underline underline-offset-4" />,
+              privacyLink: <Link to="/legal/privacy" className="underline underline-offset-4" />,
             }}
           />
         </p>

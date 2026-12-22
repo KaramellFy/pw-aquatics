@@ -121,6 +121,7 @@ function MessageCard({
             <Pill tone={message.status === 'NEW' ? 'ok' : 'neutral'}>
               {t(`admin.inbox.status.${message.status}`)}
             </Pill>
+            {message.kind === 'WITHDRAWAL' && <Pill tone="warning">{t('admin.inbox.withdrawal')}</Pill>}
           </div>
           <p className="mt-1 text-sm text-ink-soft">
             {message.name} · <span className="break-all">{message.email}</span>

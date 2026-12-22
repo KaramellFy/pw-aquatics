@@ -32,6 +32,7 @@ import com.pwaquatics.shop.order.domain.NewOrderItem;
 import com.pwaquatics.shop.order.domain.Order;
 import com.pwaquatics.shop.order.domain.OrderAddress;
 import com.pwaquatics.shop.order.domain.OrderNumber;
+import com.pwaquatics.shop.order.domain.OrderStatus;
 import com.pwaquatics.shop.order.infrastructure.OrderRepository;
 import com.pwaquatics.shop.payment.application.BankTransferPayments;
 import com.pwaquatics.shop.payment.application.PayPalPayments;
@@ -59,6 +60,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -76,6 +79,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CheckoutService {
 
+    private static final Logger log = LoggerFactory.getLogger(CheckoutService.class);
     private static final String RATE_LIMIT = "checkout-order";
     /** Stripe does not charge less than 0.50 EUR; smaller totals can only be paid by bank transfer. */
     static final long CARD_MINIMUM_CENTS = 50;
@@ -99,6 +103,8 @@ public class CheckoutService {
     private final RateLimiter rateLimiter;
     private final int bankTransferPaymentDays;
     private final Duration cardPaymentTime;
+    private final int maxUnpaidOrders;
+    private final boolean openForOrders;
     private final Clock clock;
 
     CheckoutService(
@@ -139,6 +145,11 @@ public class CheckoutService {
         this.audit = audit;
         this.rateLimiter = rateLimiter;
         this.bankTransferPaymentDays = properties.orders().bankTransferPaymentDays();
+        this.maxUnpaidOrders = properties.orders().maxUnpaidPerCustomer();
+        this.openForOrders = properties.isOpenForOrders();
+        if (!openForOrders) {
+            log.warn("No orders are accepted: set the OPERATOR_* details and, once the legal texts are final, LEGAL_TEXTS_READY=true");
+        }
         this.cardPaymentTime = Duration.ofMinutes(properties.orders().cardPaymentMinutes());
         this.clock = clock;
     }
@@ -150,6 +161,7 @@ public class CheckoutService {
      */
     @Transactional
     public ShippingOptions shippingMethods(UUID userId, String countryCode) {
+        requireOpen();
         CheckoutCart checkoutCart = cart.lock(userId);
         Basket basket = basket(checkoutCart.lines());
         Priced goods = price(basket, coupon(checkoutCart, userId), 0);
@@ -174,6 +186,7 @@ public class CheckoutService {
      */
     @Transactional
     public QuoteView quote(UUID userId, UUID shippingAddressId, String shippingMethodCode) {
+        requireOpen();
         CheckoutCart checkoutCart = cart.lock(userId);
         Basket basket = basket(checkoutCart.lines());
         CouponTerms coupon = coupon(checkoutCart, userId);
@@ -206,7 +219,7 @@ public class CheckoutService {
      * @throws NotFoundException an address is not one of the customer's own
      * @throws ConflictException {@code CART_EMPTY}, {@code CART_CHANGED}, {@code INSUFFICIENT_STOCK},
      *     {@code SHIPPING_PAUSED}, {@code SHIPPING_METHOD_UNAVAILABLE}, {@code PAYMENT_METHOD_UNAVAILABLE} or
-     *     {@code PRICE_CHANGED}
+     *     {@code PRICE_CHANGED}, {@code TOO_MANY_UNPAID_ORDERS} or {@code SHOP_NOT_OPEN}
      * @throws BusinessRuleException {@code LIVE_ANIMAL_CONDITIONS_REQUIRED}, {@code ORDER_TOTAL_ZERO}, or a
      *     coupon problem ({@code COUPON_USAGE_LIMIT_REACHED}, {@code COUPON_EXPIRED}, …) when the coupon
      *     in the cart stopped applying since the customer saw the total
@@ -215,6 +228,7 @@ public class CheckoutService {
     @Transactional
     public PlacedOrderView placeOrder(UUID userId, PlaceOrder command, String idempotencyKey, String clientIp) {
         rateLimiter.consume(RATE_LIMIT, userId.toString());
+        requireOpen();
 
         // The cart lock queues this customer's checkout requests one after the other.
         CheckoutCart checkoutCart = cart.lock(userId);
@@ -225,6 +239,11 @@ public class CheckoutService {
         }
         if (cartLines.isEmpty()) {
             throw new ConflictException("CART_EMPTY", "Your cart is empty.");
+        }
+        // Counted under the cart lock, so parallel requests cannot slip past the limit.
+        if (orders.countByUserIdAndStatus(userId, OrderStatus.PENDING_PAYMENT) >= maxUnpaidOrders) {
+            throw new ConflictException("TOO_MANY_UNPAID_ORDERS",
+                    "You have several unpaid orders. Please pay or cancel one of them first.");
         }
 
         // From here on prices and stock of these products cannot change until we commit.
@@ -313,6 +332,13 @@ public class CheckoutService {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** See {@link AppProperties#isOpenForOrders()}. */
+    private void requireOpen() {
+        if (!openForOrders) {
+            throw new ConflictException("SHOP_NOT_OPEN", "The shop does not accept orders yet.");
+        }
+    }
 
     /** The cart lines with their current catalog data. */
     private record Basket(List<Line> lines) {

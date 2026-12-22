@@ -11,7 +11,8 @@ import { Dialog } from '@/components/ui/Dialog';
 import { CheckboxField, TextField } from '@/components/ui/Field';
 import { Price } from '@/components/ui/Price';
 import { useApiErrorMessage } from '@/lib/api/useApiErrorMessage';
-import { moneyInputValue, parseMoneyInput } from '@/lib/format/money';
+import { formatMoney, moneyInputValue, parseMoneyInput } from '@/lib/format/money';
+import { useIntlLocale } from '@/lib/i18n';
 import {
   useAddVariant,
   useUpdateVariant,
@@ -162,6 +163,7 @@ function VariantForm({
   onDone: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const locale = useIntlLocale();
   const add = useAddVariant(product.id);
   const update = useUpdateVariant(product.id);
   const save = variant ? update : add;
@@ -252,7 +254,13 @@ function VariantForm({
         />
         <TextField
           label={t('admin.product.variants.compareAtPrice')}
-          hint={t('admin.product.variants.compareAtPriceHint')}
+          hint={
+            variant?.lowestRecentPrice
+              ? t('admin.product.variants.compareAtPriceLowest', {
+                  price: formatMoney(variant.lowestRecentPrice, locale),
+                })
+              : t('admin.product.variants.compareAtPriceHint')
+          }
           inputMode="decimal"
           error={errors.compareAtPrice?.message}
           {...register('compareAtPrice')}

@@ -1,6 +1,7 @@
 package com.pwaquatics.shop.order.infrastructure;
 
 import com.pwaquatics.shop.order.domain.Order;
+import com.pwaquatics.shop.order.domain.OrderStatus;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
@@ -26,6 +27,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Order o WHERE o.userId = :userId AND o.orderNumber = :orderNumber")
     Optional<Order> lockByUserIdAndOrderNumber(@Param("userId") UUID userId, @Param("orderNumber") String orderNumber);
+
+    long countByUserIdAndStatus(UUID userId, OrderStatus status);
 
     Optional<Order> findByOrderNumber(String orderNumber);
 

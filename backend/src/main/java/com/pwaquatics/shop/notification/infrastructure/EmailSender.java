@@ -25,7 +25,8 @@ public class EmailSender {
         if (email.replyTo() != null) {
             message.setReplyTo(email.replyTo());
         }
-        message.setSubject(email.subject());
+        // Subjects can contain text typed by visitors; a line break in one would start a new header.
+        message.setSubject(email.subject().replaceAll("\\p{Cntrl}+", " "));
         message.setText(email.body());
         mailSender.send(message);
     }

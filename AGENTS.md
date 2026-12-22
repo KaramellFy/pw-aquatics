@@ -98,6 +98,11 @@ and some species may not be traded legally.
   motion system with Motion (`motion`) behind `LazyMotion` — tokens in `lib/motion`, shared
   pieces in `components/motion`, animated `Dialog`/`Sheet` (see §8 Motion and ADR-011).
 
+- **Security and legal hardening** (from Phase 10, brought forward) is built: no orders until
+  `OPERATOR_*` is set and `LEGAL_TEXTS_READY=true` (`409 SHOP_NOT_OPEN`), withdrawal function
+  (`/withdraw`, `POST /api/v1/withdrawals`), 30-day lowest-price check for previous prices, EU
+  invasive species check. Open: the legal texts themselves, two-factor sign-in for administrators.
+
 Work only on the phase the owner asked for; do not pull later-phase features forward.
 
 ## 3. Tech stack
@@ -295,6 +300,12 @@ working around them.
   count the use only through `Coupons.redeem` (conditional update); `times_redeemed` is
   read-only in the entity. Cancellation releases the use (`Coupons.release` in
   `OrderCancellation`). Orders keep their own `coupon_code` and discount snapshots.
+- **Legal rules:** prices of pack sizes are recorded by `PriceHistory` on every change of what is
+  on sale; a previous price is accepted only if it is the lowest of the last 30 days (§ 11
+  PAngV). A withdrawal (`WithdrawalService`) is always accepted and acknowledged, never
+  answered with whether the order exists, and never changes the order by itself. Names typed by
+  strangers go into emails only through `common.text.EmailNames`. `UnionListSpecies` follows
+  Regulation (EU) 2016/1141: update it when the EU changes the list.
 - **Statistics rules:** dashboard figures come from the read model in `admin`
   (`StatisticsQueries`, read-only SQL; which orders count as sales is defined there once).
   Periods are whole days in `ShippingService.SHOP_ZONE` (`StatsPeriod`). Shares, changes,
@@ -340,6 +351,9 @@ working around them.
   into the `queryKeys.cart` cache. Components show `lineTotal`, `totals` and
   `maxQuantity` from the API and never compute them. Invalidate `queryKeys.cart`
   whenever the signed-in user changes.
+- **Withdrawal function:** the footer link "Withdraw from contract" stays on every page, and its
+  second step is confirmed with a button labelled only "Confirm withdrawal" (§ 356a BGB). A
+  struck-through price is always shown with `PreviousPriceNote`.
 - **Coupons:** the cart sends only the typed code; whether it applies, the discount, the
   saving and the reason it does not apply (`coupon.applied`/`problem`) come from the API and
   are shown as they are. Admin coupon values typed by the owner (percent or euros) go through

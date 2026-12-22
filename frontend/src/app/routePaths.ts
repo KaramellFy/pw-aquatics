@@ -13,6 +13,7 @@ export const ROUTE_PATHS = [
   '/gallery',
   '/contact',
   '/legal/:page',
+  '/withdraw',
   '/shop',
   '/shop/:categorySlug',
   '/products/:slug',

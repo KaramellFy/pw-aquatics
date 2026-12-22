@@ -7,7 +7,10 @@ import com.pwaquatics.shop.common.error.RateLimitedException;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
+import java.net.Inet6Address;
+import java.net.InetAddress;
 import java.time.Duration;
+import java.util.HexFormat;
 import org.springframework.stereotype.Component;
 
 /**
@@ -37,7 +40,7 @@ public class RateLimiter {
      */
     public void consume(String limitName, String key) {
         AppProperties.RateLimit limit = properties.rateLimit(limitName);
-        Bucket bucket = buckets.get(limitName + ':' + key, ignored -> Bucket.builder()
+        Bucket bucket = buckets.get(limitName + ':' + client(key), ignored -> Bucket.builder()
                 .addLimit(Bandwidth.builder()
                         .capacity(limit.capacity())
                         .refillIntervally(limit.capacity(), limit.period())
@@ -47,5 +50,23 @@ public class RateLimiter {
         if (!probe.isConsumed()) {
             throw new RateLimitedException(Duration.ofNanos(probe.getNanosToWaitForRefill()));
         }
+    }
+
+    /**
+     * An IPv6 customer owns a whole /64 network and can use a new address for every request, so
+     * those addresses share one key. Everything else (IPv4, email, user id) is used as it is.
+     */
+    static String client(String key) {
+        if (key.indexOf(':') < 0) {
+            return key;
+        }
+        try {
+            if (InetAddress.ofLiteral(key) instanceof Inet6Address address) {
+                return HexFormat.of().formatHex(address.getAddress(), 0, 8) + "/64";
+            }
+        } catch (IllegalArgumentException notAnAddress) {
+            return key;
+        }
+        return key;
     }
 }

@@ -79,8 +79,8 @@ stable `code` the frontend can switch on:
 | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` |
 | 403 | `FORBIDDEN`, `CSRF_INVALID`, `EMAIL_NOT_VERIFIED` |
 | 404 | `NOT_FOUND` |
-| 409 | `SLUG_TAKEN`, `SKU_TAKEN`, `SCIENTIFIC_NAME_TAKEN`, `IN_USE`, `INSUFFICIENT_STOCK`, `PRODUCT_UNAVAILABLE`, `CART_EMPTY`, `CART_CHANGED`, `PRICE_CHANGED`, `SHIPPING_PAUSED`, `SHIPPING_METHOD_UNAVAILABLE`, `PAYMENT_METHOD_UNAVAILABLE`, `ORDER_NOT_CANCELLABLE`, `ORDER_ALREADY_PAID`, `ORDER_NOT_PAYABLE`, `INVALID_STATUS_TRANSITION`, `PAID_BY_PROVIDER`, `ACCOUNT_NOT_LOCKABLE`, `CODE_TAKEN`, `COUPON_IN_USE`, `NOT_REFUNDABLE`, `REFUNDS_CHANGED`, `IDEMPOTENCY_KEY_REUSED`, `CONFLICT` (optimistic lock), `DUPLICATE` |
-| 422 | `CART_FULL`, `VERSION_REQUIRED`, `SLUG_INVALID`, `NO_ACTIVE_VARIANT`, `NO_IMAGE`, `SPECIES_RESTRICTED`, `LAST_IMAGE`, `IMAGE_TYPE_UNSUPPORTED`, `IMAGE_INVALID`, `IMAGE_TOO_LARGE`, `IMAGE_TOO_SMALL`, `IMAGE_LIMIT_REACHED`, `IMAGE_ORDER_INVALID`, `COMPARE_AT_PRICE_INVALID`, `VARIANT_INVALID`, `CATEGORY_CYCLE`, `RANGE_INVALID`, `ADJUSTMENT_INVALID`, `STOCK_NEGATIVE`, `STATS_RANGE_INVALID`, `TOKEN_INVALID`, `PASSWORD_TOO_WEAK`, `CURRENT_PASSWORD_INVALID`, `CONFIRMATION_REQUIRED`, `LAST_SIGN_IN_METHOD`, `EMAIL_TAKEN`, `EMAIL_UNCHANGED`, `ADDRESS_LIMIT_REACHED`, `COUNTRY_INVALID`, `DATE_INVALID`, `LAST_SHIPMENT`, `CARRIER_UNKNOWN`, `DELIVERY_ESTIMATE_INVALID`, `COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_MIN_ORDER_NOT_MET`, `COUPON_USAGE_LIMIT_REACHED`, `COUPON_ALREADY_USED`, `COUPON_NOT_APPLICABLE`, `COUPON_VALUE_INVALID`, `ORDER_TOTAL_ZERO`, `LIVE_ANIMAL_CONDITIONS_REQUIRED`, `REFUND_AMOUNT_INVALID`, `REFUND_REFUSED` |
+| 409 | `SLUG_TAKEN`, `SKU_TAKEN`, `SCIENTIFIC_NAME_TAKEN`, `IN_USE`, `INSUFFICIENT_STOCK`, `PRODUCT_UNAVAILABLE`, `CART_EMPTY`, `CART_CHANGED`, `PRICE_CHANGED`, `SHIPPING_PAUSED`, `SHIPPING_METHOD_UNAVAILABLE`, `PAYMENT_METHOD_UNAVAILABLE`, `ORDER_NOT_CANCELLABLE`, `ORDER_ALREADY_PAID`, `ORDER_NOT_PAYABLE`, `SHOP_NOT_OPEN`, `TOO_MANY_UNPAID_ORDERS`, `INVALID_STATUS_TRANSITION`, `PAID_BY_PROVIDER`, `ACCOUNT_NOT_LOCKABLE`, `CODE_TAKEN`, `COUPON_IN_USE`, `NOT_REFUNDABLE`, `REFUNDS_CHANGED`, `IDEMPOTENCY_KEY_REUSED`, `CONFLICT` (optimistic lock), `DUPLICATE` |
+| 422 | `CART_FULL`, `VERSION_REQUIRED`, `SLUG_INVALID`, `NO_ACTIVE_VARIANT`, `NO_IMAGE`, `SPECIES_RESTRICTED`, `SPECIES_ON_UNION_LIST`, `LAST_IMAGE`, `IMAGE_TYPE_UNSUPPORTED`, `IMAGE_INVALID`, `IMAGE_TOO_LARGE`, `IMAGE_TOO_SMALL`, `IMAGE_LIMIT_REACHED`, `IMAGE_ORDER_INVALID`, `COMPARE_AT_PRICE_INVALID`, `COMPARE_AT_PRICE_NOT_LOWEST`, `VARIANT_INVALID`, `CATEGORY_CYCLE`, `RANGE_INVALID`, `ADJUSTMENT_INVALID`, `STOCK_NEGATIVE`, `STATS_RANGE_INVALID`, `TOKEN_INVALID`, `PASSWORD_TOO_WEAK`, `CURRENT_PASSWORD_INVALID`, `CONFIRMATION_REQUIRED`, `LAST_SIGN_IN_METHOD`, `EMAIL_TAKEN`, `EMAIL_UNCHANGED`, `ADDRESS_LIMIT_REACHED`, `COUNTRY_INVALID`, `DATE_INVALID`, `LAST_SHIPMENT`, `CARRIER_UNKNOWN`, `DELIVERY_ESTIMATE_INVALID`, `COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_MIN_ORDER_NOT_MET`, `COUPON_USAGE_LIMIT_REACHED`, `COUPON_ALREADY_USED`, `COUPON_NOT_APPLICABLE`, `COUPON_VALUE_INVALID`, `ORDER_TOTAL_ZERO`, `LIVE_ANIMAL_CONDITIONS_REQUIRED`, `REFUND_AMOUNT_INVALID`, `REFUND_REFUSED` |
 | 413 | `FILE_TOO_LARGE` (uploads over 15 MB) |
 | 423 | `ACCOUNT_LOCKED` |
 | 429 | `RATE_LIMITED` (with `Retry-After` header) |
@@ -147,8 +147,11 @@ optional `…De` fields with the same length limits; blank values are stored as 
 - **Login requires a verified email address.** Passwords: 10–128 characters, no
   composition rules, obvious choices rejected (`422 PASSWORD_TOO_WEAK`).
 - **No account enumeration.** Register, resend and forgot-password always answer
-  `202`; only the email that is sent differs (an existing address gets a "you
-  already have an account" email, and its password is never replaced). Unknown
+  `202`; only the email that is sent differs (a confirmed address gets a "you
+  already have an account" email, and its password is never replaced). Registering again
+  with an address that was never confirmed removes the earlier password, because nobody
+  proved it belongs to the address: the email then carries a link to choose one (48 h),
+  which also confirms the address. Unknown
   address and wrong password both give `401 INVALID_CREDENTIALS`.
 - **What is revealed only after the correct password:** `403 EMAIL_NOT_VERIFIED`
   and `423 ACCOUNT_LOCKED` (locked by an administrator).
@@ -157,7 +160,9 @@ optional `…De` fields with the same length limits; blank values are stored as 
   exists) and per IP. All three answer `429 RATE_LIMITED` with `Retry-After`,
   so a temporary lock does not reveal that the account exists.
 - Emailed links are single-use (`422 TOKEN_INVALID` otherwise): verification
-  and email change 48 h, password reset 1 h. Only a SHA-256 hash is stored.
+  and email change 48 h, password reset 1 h. Only a SHA-256 hash is stored. Changing or
+  resetting the password and changing the email address make all other links useless.
+- Administrators are signed out after 8 hours without activity (customers: 14 days).
 - Emails are sent in the language of the request (`Accept-Language`: `en`/`de`).
 
 **Sign in with Google** (ADR-014; OpenID Connect, authorization code flow)
@@ -295,7 +300,7 @@ object is always present (marked `required` in OpenAPI); properties that can be
 |---|---|---|
 | GET | `/gallery?page=0&size=24` | Published gallery photos in the owner's order (paged, `size` ≤ 48): `id`, `title`, `caption`, `image` (`url`, `srcSet`, `alt`, `width`, `height`) |
 | POST | `/contact` | `{ name, email, subject, message, orderNumber?, website (honeypot) }` → `202`. Rate limited |
-| GET | `/shop-info` | Shop-wide notices for every page: `{ shippingPause: { message, until } \| null }` — set only while a pause is in force (`until` is its last day; `null` for an open-ended pause). Free-shipping threshold and bank-transfer note may follow |
+| GET | `/shop-info` | Shop-wide notices for every page: `{ shippingPause: { message, until } \| null, operator: { name, representative, street, postalCode, city, countryCode, email, phone, register, vatId } \| null }`. `shippingPause` is set only while a pause is in force (`until` is its last day; `null` for an open-ended pause). `operator` is who runs the shop, for the legal notice (`OPERATOR_*`); `null` until it is set up. Free-shipping threshold and bank-transfer note may follow |
 
 ### 2.4 Cart — `/api/v1/cart` (public; guest or customer)
 
@@ -512,6 +517,10 @@ Another customer's address → `404`; a method that does not fit → `409 SHIPPI
   quote (e.g. the last use was taken meanwhile), the request fails with that coupon's code
   (`422 COUPON_USAGE_LIMIT_REACHED`, `COUPON_EXPIRED`, …) instead of `PRICE_CHANGED`, and
   the cart shows the coupon with its `problem`.
+- `409 SHOP_NOT_OPEN` (also for shipping methods and the quote): the shop takes no orders until
+  the operator's details (`OPERATOR_*`) are set and `LEGAL_TEXTS_READY=true` confirms the legal
+  texts. `409 TOO_MANY_UNPAID_ORDERS`: at most 5 unpaid orders per customer
+  (`app.orders.max-unpaid-per-customer`), so nobody can reserve the whole stock.
 - Other refusals: `409 PAYMENT_METHOD_UNAVAILABLE`, `409 INSUFFICIENT_STOCK` (final
   guard while taking the stock), `422 ORDER_TOTAL_ZERO` (nothing to pay, e.g. a coupon
   covering everything; such orders are taken by the shop directly), `429 RATE_LIMITED`.
@@ -772,6 +781,21 @@ Credentials → the app → Webhooks) for `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CA
 **Local development:** PayPal cannot reach `localhost`; a payment completes without webhooks
 because the server captures it. To try webhooks, register a public address (e.g. a tunnel).
 
+### 2.8 Withdrawal from a contract — public
+
+The online withdrawal function (§ 356a BGB, Art. 11a Directive 2011/83/EU), linked from the
+footer of every page and from each order.
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/withdrawals` | `{ name, email, orderNumber, items? }` → `202` with `{ receivedAt }`. No sign-in, no reason asked. Rate limited |
+
+- Every statement is accepted: the answer does not say whether the order exists or belongs to
+  the email address. The shop checks that by hand.
+- It is stored in the contact inbox (`kind = WITHDRAWAL`), sent to the shop's inbox, and
+  acknowledged to the email address with its content, date and time.
+- It changes nothing on the order: cancelling and refunding stay with the owner.
+
 ---
 
 ## 3. Admin API — `/api/v1/admin` (role `ADMIN`)
@@ -841,7 +865,10 @@ does not cause a conflict. A duplicate keeps the German texts except the German 
 **Pack size fields:** `sku` (letters, digits, `. _ -`, stored upper-case, unique →
 `409 SKU_TAKEN`), `name`, `nameDe?`, `packSize` (animals, 1–1000), `priceCents` (gross),
 `compareAtPriceCents?` (must be higher → `422 COMPARE_AT_PRICE_INVALID`), `active`. The
-owner sets prices here; customer requests never carry prices.
+previous price must be the lowest price the pack size was on sale at in the 30 days before
+the reduction (§ 11 PAngV), otherwise `422 COMPARE_AT_PRICE_NOT_LOWEST`; answers carry it as
+`lowestRecentPrice` (`null` when it was not on sale). It is checked when a price changes and
+when a product is published. The owner sets prices here; customer requests never carry prices.
 
 **Photos:** JPEG, PNG or WebP (detected from the file content, not its name), at most
 15 MB (`413 FILE_TOO_LARGE`), 40 megapixels and 12 000 px per side
@@ -871,7 +898,9 @@ Each text has an optional German version (§1.7) named in brackets below.
   `lifespanMonths`, `difficulty`), `tradeRestricted`, `restrictionNote?`
   (`restrictionNoteDe?`, both kept only while restricted). A minimum above
   its maximum → `422 RANGE_INVALID`. Marking a species as restricted removes all its
-  products from the shop at once.
+  products from the shop at once. Crustaceans and molluscs on the EU list of invasive alien
+  species (`catalog.domain.UnionListSpecies`) can only be saved as restricted
+  (`422 SPECIES_ON_UNION_LIST`).
 - **Colours:** `name` (`nameDe?`), `slug?`, `hexCode?` (`#RRGGBB`), `sortOrder`.
 - **Grades:** `name` (`nameDe?`), `slug?`, `scale?`, `description?` (`descriptionDe?`), `rank`
   (0–1000, higher is better),
@@ -1005,9 +1034,9 @@ back: the redemption is kept with `released` and the counter goes down.
 | PUT | `/admin/gallery/{id}` | `{ title?, caption?, altText, titleDe?, captionDe?, altTextDe?, published, version }` (`409 CONFLICT` for a stale version). The public gallery shows the German texts on German pages where written (§1.7) |
 | PATCH | `/admin/gallery/order` | `{ imageIds }` — every photo exactly once (`422 IMAGE_ORDER_INVALID`) → the new list |
 | DELETE | `/admin/gallery/{id}` | → `204`; the files are removed after the commit |
-| GET | `/admin/contact-messages?status=&page=&size=` | Inbox, newest first; without `status` everything except spam. Rows: `id`, `name`, `email`, `subject`, `message`, `orderNumber`, `status`, `createdAt` |
+| GET | `/admin/contact-messages?status=&page=&size=` | Inbox, newest first; without `status` everything except spam. Rows: `id`, `kind` (`MESSAGE`, `WITHDRAWAL`), `name`, `email`, `subject`, `message`, `orderNumber`, `status`, `createdAt` |
 | GET | `/admin/contact-messages/counts` | `{ NEW, READ, ANSWERED, SPAM }` |
-| PATCH | `/admin/contact-messages/{id}` | `{ status: NEW \| READ \| ANSWERED \| SPAM }`. Replies are written in the mail program; messages are deleted after `app.retention.contact-messages` |
+| PATCH | `/admin/contact-messages/{id}` | `{ status: NEW \| READ \| ANSWERED \| SPAM }`. Replies are written in the mail program; messages are deleted after `app.retention.contact-messages`, withdrawals after `app.retention.withdrawals` |
 | GET | `/admin/shipping-methods` | All methods, active or not: `id`, `code`, `name`, `description`, `nameDe`, `descriptionDe`, `carrier`, `price`, `freeFrom`, `liveAnimalsAllowed`, `dispatchDays` (`MONDAY`…), `estimatedDaysMin/Max`, `countries`, `active`, `sortOrder`, `version` |
 | POST | `/admin/shipping-methods` | `{ code, name, description?, nameDe?, descriptionDe?, carrier?, priceCents, freeShippingThresholdCents?, liveAnimalsAllowed, dispatchDays, estimatedDaysMin?, estimatedDaysMax?, countries, active, sortOrder }` → `201`. `code` (`[A-Z][A-Z0-9_]{1,49}`) is permanent (`409 CODE_TAKEN`); unknown country codes → `422 COUNTRY_INVALID`; longest delivery time shorter than the shortest → `422 DELIVERY_ESTIMATE_INVALID` |
 | PUT | `/admin/shipping-methods/{id}` | Same body with `version` (the code is ignored). Methods are switched off, never deleted: placed orders keep their snapshot |
@@ -1041,8 +1070,9 @@ calculated on the server.
 | Endpoint | Limit |
 |---|---|
 | `POST /auth/login` | 30/min per IP, 10 per 15 min per email address; account locked 15 min after 10 wrong passwords in a row |
-| `POST /auth/register`, `/auth/forgot-password`, `/auth/resend-verification` | 5/hour per IP |
+| `POST /auth/register`, `/auth/forgot-password`, `/auth/resend-verification` | 5/hour per IP and 5/hour per email address |
 | `POST /contact` | 3/hour per IP |
+| `POST /withdrawals` | 10/hour per IP, 5/hour per email address |
 | Password confirmations (`/account/password`, `/account/email`, `DELETE /account`) | 10 per 15 min per user |
 | `GET /auth/google`, `/auth/google/callback` | 20/min per IP |
 | Cart changes (`POST`/`PATCH`/`DELETE /cart…`) | 120/min per IP |
@@ -1052,6 +1082,8 @@ calculated on the server.
 | `POST /payments/stripe/intents` | 20/min per user |
 | `POST /webhooks/stripe` | 300/min per IP |
 | Everything else | 300/min per IP |
+
+IPv6 addresses count per /64 network, because one connection owns all addresses in it.
 
 ---
 

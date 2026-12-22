@@ -70,6 +70,19 @@ class DataRetentionTest {
         jdbc.update("DELETE FROM contact_messages WHERE id = ?", recent);
     }
 
+    @Test
+    void withdrawalsAreKeptAsLongAsBusinessLetters() {
+        UUID old = contact("2558 days");
+        UUID kept = contact("2000 days");
+        jdbc.update("UPDATE contact_messages SET kind = 'WITHDRAWAL' WHERE id IN (?, ?)", old, kept);
+
+        contactCleanup.purge();
+
+        assertThat(exists("contact_messages", old)).isFalse();
+        assertThat(exists("contact_messages", kept)).isTrue();
+        jdbc.update("DELETE FROM contact_messages WHERE id = ?", kept);
+    }
+
     private UUID outbox(String status, String createdAgo, String sentAgo) {
         UUID id = UUID.randomUUID();
         jdbc.update("""

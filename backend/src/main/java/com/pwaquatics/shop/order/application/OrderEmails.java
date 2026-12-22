@@ -1,5 +1,6 @@
 package com.pwaquatics.shop.order.application;
 
+import com.pwaquatics.shop.common.config.AppProperties;
 import com.pwaquatics.shop.common.money.Money;
 import com.pwaquatics.shop.common.web.SiteLinks;
 import com.pwaquatics.shop.notification.domain.EmailMessage;
@@ -18,6 +19,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Currency;
 import java.util.Locale;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 /**
@@ -30,9 +32,11 @@ class OrderEmails {
     private static final Locale ENGLISH = Locale.of("en", "IE"); // "€12.34", "16 November 2026"
 
     private final SiteLinks links;
+    private final AppProperties.Operator operator;
 
-    OrderEmails(SiteLinks links) {
+    OrderEmails(SiteLinks links, AppProperties properties) {
         this.links = links;
+        this.operator = properties.operator();
     }
 
     /**
@@ -121,6 +125,8 @@ class OrderEmails {
         }
         body.append('\n').append(german ? "Deine Bestellung im Überblick: " : "Follow your order: ")
                 .append(orderLink(order)).append('\n');
+
+        appendLegal(body, order, german);
 
         String subject = (german ? "Deine Bestellung " : "Your order ") + order.getOrderNumber();
         return new EmailMessage(order.getCustomerEmail(), null, subject, body.toString());
@@ -358,6 +364,32 @@ class OrderEmails {
         if (message != null && !message.isBlank()) {
             body.append('\n').append(german ? "Nachricht von uns:\n" : "A message from us:\n")
                     .append(message.strip()).append('\n');
+        }
+    }
+
+    /**
+     * The confirmation is the record of the contract the customer keeps, so it names the terms, the
+     * right of withdrawal and who the seller is.
+     */
+    private void appendLegal(StringBuilder body, Order order, boolean german) {
+        String locale = order.getCustomerLocale();
+        body.append('\n').append(german ? "Rechtliches\n" : "Legal information\n");
+        body.append(german ? "  Allgemeine Geschäftsbedingungen: " : "  Terms and conditions: ")
+                .append(links.page(locale, "/legal/terms")).append('\n');
+        body.append(german ? "  Widerrufsrecht: " : "  Right of withdrawal: ")
+                .append(links.page(locale, "/legal/withdrawal")).append('\n');
+        body.append(german ? "  Vertrag widerrufen: " : "  Withdraw from contract: ")
+                .append(links.page(locale, "/withdraw")).append('\n');
+        body.append(german ? "  Datenschutz: " : "  Privacy policy: ")
+                .append(links.page(locale, "/legal/privacy")).append('\n');
+        if (operator.isConfigured()) {
+            body.append('\n').append(german ? "Dein Vertragspartner\n" : "Your seller\n");
+            Stream.of(operator.name(), operator.representative(), operator.street(),
+                            operator.postalCode() + " " + operator.city(),
+                            Locale.of("", operator.country()).getDisplayCountry(locale(order)),
+                            operator.email(), operator.phone(), operator.register(), operator.vatId())
+                    .filter(line -> line != null && !line.isBlank())
+                    .forEach(line -> body.append("  ").append(line).append('\n'));
         }
     }
 

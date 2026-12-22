@@ -120,7 +120,7 @@ async function goToReview() {
   await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
   await screen.findByRole('radio', { name: /DHL Express – Germany/ });
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
-  return screen.findByRole('button', { name: 'Order and pay' });
+  return screen.findByRole('button', { name: 'Order with obligation to pay' });
 }
 
 async function acceptConditions() {
@@ -158,7 +158,7 @@ describe('CheckoutPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
     // Step 3: the quote's totals; ordering needs both confirmations.
-    const submit = await screen.findByRole('button', { name: 'Order and pay' });
+    const submit = await screen.findByRole('button', { name: 'Order with obligation to pay' });
     expect(lastBody(fetchMock, 'POST', '/checkout/quote')).toEqual({
       shippingAddressId: 'a1',
       shippingMethodCode: 'DHL_LIVE_DE',
@@ -205,7 +205,7 @@ describe('CheckoutPage', () => {
     expect(card).toBeChecked();
     expect(within(methods).getByRole('radio', { name: /Bank transfer/ })).not.toBeChecked();
     await acceptConditions();
-    await userEvent.click(screen.getByRole('button', { name: 'Order and pay' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Order with obligation to pay' }));
 
     expect(await screen.findByRole('heading', { name: 'Card payment' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/checkout/pay/PW-2026-000042');
@@ -220,7 +220,7 @@ describe('CheckoutPage', () => {
     await goToReview();
     await userEvent.click(screen.getByRole('radio', { name: /Bank transfer/ }));
     await acceptConditions();
-    await userEvent.click(screen.getByRole('button', { name: 'Order and pay' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Order with obligation to pay' }));
 
     await screen.findByRole('heading', { name: 'Order placed' });
     expect(lastBody(fetchMock, 'POST', '/checkout/orders')).toMatchObject({ paymentMethod: 'BANK_TRANSFER' });
@@ -235,7 +235,7 @@ describe('CheckoutPage', () => {
     await userEvent.click(within(billing).getByRole('radio', { name: /Office/ }));
     await goToReview();
     await acceptConditions();
-    await userEvent.click(screen.getByRole('button', { name: 'Order and pay' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Order with obligation to pay' }));
 
     await screen.findByRole('heading', { name: 'Order placed' });
     expect(lastBody(fetchMock, 'POST', '/checkout/orders')).toMatchObject({
@@ -274,7 +274,7 @@ describe('CheckoutPage', () => {
     // The server refused: the new total is shown and the next attempt is a new one.
     const summary = screen.getByRole('region', { name: 'Your order' });
     expect(await within(summary).findByText('€18.70')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Order and pay' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Order with obligation to pay' }));
     await screen.findByRole('heading', { name: 'Order placed' });
     expect(orderKeys(fetchMock)[2]).not.toBe(orderKeys(fetchMock)[1]);
     expect(lastBody(fetchMock, 'POST', '/checkout/orders')).toMatchObject({ expectedTotal: money(1870) });

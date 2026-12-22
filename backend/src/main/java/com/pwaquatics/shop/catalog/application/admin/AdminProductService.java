@@ -26,6 +26,7 @@ import com.pwaquatics.shop.catalog.infrastructure.SpeciesRepository;
 import com.pwaquatics.shop.common.error.BusinessRuleException;
 import com.pwaquatics.shop.common.error.ConflictException;
 import com.pwaquatics.shop.common.error.NotFoundException;
+import com.pwaquatics.shop.common.money.Money;
 import com.pwaquatics.shop.common.text.Markdown;
 import com.pwaquatics.shop.media.application.ImageService;
 import com.pwaquatics.shop.media.application.ImageView;
@@ -69,6 +70,7 @@ public class AdminProductService {
     private final ColourRepository colours;
     private final ImageService images;
     private final MediaUrls mediaUrls;
+    private final PriceHistory prices;
     private final AuditService audit;
     private final Clock clock;
 
@@ -81,6 +83,7 @@ public class AdminProductService {
             ColourRepository colours,
             ImageService images,
             MediaUrls mediaUrls,
+            PriceHistory prices,
             AuditService audit,
             Clock clock) {
         this.products = products;
@@ -91,6 +94,7 @@ public class AdminProductService {
         this.colours = colours;
         this.images = images;
         this.mediaUrls = mediaUrls;
+        this.prices = prices;
         this.audit = audit;
         this.clock = clock;
     }
@@ -170,13 +174,16 @@ public class AdminProductService {
     /**
      * Puts the product in the shop.
      *
-     * @throws BusinessRuleException {@code SPECIES_RESTRICTED}, {@code NO_ACTIVE_VARIANT} or {@code NO_IMAGE}
+     * @throws BusinessRuleException {@code SPECIES_RESTRICTED}, {@code NO_ACTIVE_VARIANT}, {@code NO_IMAGE} or
+     *     {@code COMPARE_AT_PRICE_NOT_LOWEST}
      */
     @Transactional
     public AdminProductView publish(UUID id, Actor actor) {
         Product product = load(id);
         product.activate(clock.instant());
+        prices.requireProvenPreviousPrices(product);
         products.flush();
+        prices.record(product);
         audit.record(actor, "PRODUCT_PUBLISHED", "PRODUCT", id, Map.of("slug", product.getSlug()));
         return toView(product);
     }
@@ -187,6 +194,7 @@ public class AdminProductService {
         Product product = load(id);
         product.archive(clock.instant());
         products.flush();
+        prices.record(product);
         audit.record(actor, "PRODUCT_ARCHIVED", "PRODUCT", id, Map.of("slug", product.getSlug()));
         return toView(product);
     }
@@ -221,6 +229,7 @@ public class AdminProductService {
         if (variants.existsBySkuIgnoreCase(sku)) {
             throw skuTaken();
         }
+        prices.requireGenuineReduction(null, input);
         ProductVariant variant = product.addVariant(sku, input.name(), input.nameDe(), input.packSize(),
                 input.priceCents(), input.compareAtPriceCents());
         if (!input.active()) {
@@ -228,6 +237,7 @@ public class AdminProductService {
                     input.compareAtPriceCents(), false, clock.instant());
         }
         products.flush();
+        prices.record(product);
         audit.record(actor, "VARIANT_CREATED", "PRODUCT", productId,
                 Map.of("sku", sku, "priceCents", input.priceCents()));
         return toView(product);
@@ -248,10 +258,12 @@ public class AdminProductService {
         if (variants.existsBySkuIgnoreCaseAndIdNot(sku, variantId)) {
             throw skuTaken();
         }
+        prices.requireGenuineReduction(variant, input);
         long previousPrice = variant.getPriceCents();
         product.updateVariant(variant, sku, input.name(), input.nameDe(), input.packSize(), input.priceCents(),
                 input.compareAtPriceCents(), input.active(), clock.instant());
         products.flush();
+        prices.record(product);
         audit.record(actor, "VARIANT_UPDATED", "PRODUCT", productId, Map.of(
                 "sku", sku, "priceCents", input.priceCents(), "previousPriceCents", previousPrice,
                 "active", input.active()));
@@ -396,6 +408,7 @@ public class AdminProductService {
     }
 
     private AdminProductView toView(Product p) {
+        Map<UUID, Money> lowestPrices = prices.lowestRecentPrices(p);
         return new AdminProductView(
                 p.getId(),
                 p.getVersion(),
@@ -431,7 +444,8 @@ public class AdminProductService {
                         .sorted(Comparator.comparingInt(ProductVariant::getSortOrder)
                                 .thenComparingInt(ProductVariant::getPackSize))
                         .map(v -> new AdminVariantView(v.getId(), v.getSku(), v.getName(), v.getNameDe(),
-                                v.getPackSize(), v.price(), v.compareAtPrice(), v.isActive(), v.getSortOrder()))
+                                v.getPackSize(), v.price(), v.compareAtPrice(),
+                                lowestPrices.get(v.getId()), v.isActive(), v.getSortOrder()))
                         .toList(),
                 p.getImages().stream()
                         .sorted(Comparator.comparingInt(ProductImage::getSortOrder))

@@ -15,6 +15,7 @@ export const en = {
     languages: { en: 'English', de: 'Deutsch' },
     imagePlaceholder: 'Placeholder – photo coming soon',
     previousPrice: 'Was',
+    previousPriceNote: 'Lowest price in the 30 days before the reduction: {{price}}',
     opensInNewTab: '(opens in a new tab)',
   },
   nav: {
@@ -209,7 +210,49 @@ export const en = {
       generic: 'Your message could not be sent right now. Please try again later or email us directly.',
     },
   },
+  withdraw: {
+    link: 'Withdraw from contract',
+    meta: { title: 'Withdraw from contract – PW Aquatics' },
+    title: 'Withdraw from contract',
+    lead: 'Declare your withdrawal from an order here. You do not need to sign in or give a reason.',
+    form: {
+      name: 'Your name',
+      email: 'Email address',
+      emailHint: 'We send the acknowledgement of receipt here.',
+      orderNumber: 'Order number',
+      orderNumberHint: 'You find it in your order confirmation.',
+      items: 'Only for some items? (optional)',
+      itemsHint: 'Leave this empty to withdraw from the whole order.',
+      next: 'Continue',
+    },
+    validation: {
+      required: 'Please fill in this field.',
+      emailInvalid: 'Please enter a valid email address.',
+      tooLong: 'This entry is too long.',
+    },
+    review: {
+      title: 'Check your statement',
+      statement: 'I hereby withdraw from the contract for this order.',
+      wholeOrder: 'Whole order',
+      items: 'Items',
+      confirm: 'Confirm withdrawal',
+      confirming: 'Sending …',
+      back: 'Change',
+    },
+    success: {
+      title: 'We have received your withdrawal',
+      text: 'Received on {{date}}. We are sending an acknowledgement of receipt to {{email}}.',
+    },
+  },
   legal: {
+    operator: {
+      representative: 'Represented by',
+      contact: 'Contact',
+      email: 'Email',
+      phone: 'Phone',
+      register: 'Register',
+      vatId: 'VAT ID',
+    },
     placeholder:
       'This legal text will be prepared with legal advice before launch. Until then, this page is a placeholder.',
     pages: {
@@ -384,6 +427,12 @@ export const en = {
     IMAGE_ORDER_INVALID: 'The order of the photos could not be saved. Please reload.',
     LAST_IMAGE: 'A published product needs a photo. Upload another one first.',
     FILE_TOO_LARGE: 'The file is too large (at most 15 MB).',
+    COMPARE_AT_PRICE_NOT_LOWEST:
+      'The previous price must be the lowest price this pack size was on sale at in the last 30 days (§ 11 PAngV). If it was not on sale then, leave the field empty.',
+    SPECIES_ON_UNION_LIST:
+      'This species is on the EU list of invasive alien species and may not be sold. Tick "Trade restricted" to save it.',
+    SHOP_NOT_OPEN: 'The shop does not accept orders yet. Please check back soon.',
+    TOO_MANY_UNPAID_ORDERS: 'You have several unpaid orders. Please pay or cancel one of them first.',
     COMPARE_AT_PRICE_INVALID: 'The previous price must be higher than the price.',
     VARIANT_INVALID: 'Pack size and price must be positive.',
     IN_USE: 'This is still in use (by products or sub-categories) and cannot be deleted.',
@@ -743,6 +792,7 @@ export const en = {
         PAYPAL: 'PayPal',
       },
       note: 'Your note',
+      withdrawHint: 'You can declare your withdrawal from the contract online.',
       cancel: 'Cancel order',
       cancelHint: 'You can cancel free of charge as long as we have not received your payment.',
       cancelConfirmTitle: 'Cancel this order?',
@@ -852,7 +902,7 @@ export const en = {
       liveAnimals:
         'I know that live animals are shipped only on dispatch days and that someone must be there to accept the parcel (<shipping>shipping & live arrival</shipping>).',
       liveAnimalsRequired: 'Please confirm the conditions for live animals.',
-      submit: 'Order and pay',
+      submit: 'Order with obligation to pay',
       submitting: 'Placing your order …',
     },
     summary: {
@@ -1114,7 +1164,10 @@ export const en = {
         skuHint: 'Article number, unique in the shop. Letters, digits, - _ .',
         price: 'Price in € incl. VAT',
         compareAtPrice: 'Previous price in € (optional)',
-        compareAtPriceHint: 'Shown struck through; must be higher than the price.',
+        compareAtPriceHint:
+          'Shown struck through. Only the lowest price of the last 30 days on sale is allowed.',
+        compareAtPriceLowest:
+          'Shown struck through. Allowed for a new reduction: {{price}} (lowest price of the last 30 days).',
         priceInvalid: 'Enter a price like 3.90.',
         onSale: 'On sale',
         notOnSale: 'Not on sale',
@@ -1790,7 +1843,8 @@ export const en = {
     },
     inbox: {
       title: 'Messages',
-      lead: 'Messages from the contact form. Reply by email, then mark them as answered.',
+      withdrawal: 'Withdrawal',
+      lead: 'Messages from the contact form and withdrawals from contracts. Reply by email, then mark them as answered.',
       filter: 'Show messages',
       views: {
         INBOX: 'Inbox',

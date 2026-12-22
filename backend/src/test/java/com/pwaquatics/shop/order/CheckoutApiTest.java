@@ -534,6 +534,91 @@ class CheckoutApiTest {
         }
     }
 
+    @Test
+    void oneCustomerCannotReserveTheStockWithUnpaidOrders() throws Exception {
+        Customer customer = customer();
+        String first = null;
+        for (int i = 0; i < 5; i++) {
+            add(customer.session(), ALPHA_SINGLE, 1);
+            MvcResult placed = place(customer, key(), LIVE, 1290, "").andExpect(status().isCreated()).andReturn();
+            first = first == null ? read(placed, "$.orderNumber") : first;
+        }
+        add(customer.session(), ALPHA_SINGLE, 1);
+        place(customer, key(), LIVE, 1290, "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TOO_MANY_UNPAID_ORDERS"));
+
+        cancel(customer, first).andExpect(status().isOk());
+        place(customer, key(), LIVE, 1290, "").andExpect(status().isCreated());
+    }
+
+    @Test
+    void theConfirmationNamesTheSellerTheTermsAndTheRightOfWithdrawal() throws Exception {
+        Customer customer = customerWith(ALPHA_SINGLE, 1);
+        place(customer, key(), LIVE, 1290, "").andExpect(status().isCreated());
+        assertThat(auth.emailsTo(customer.email())).last().satisfies(mail -> assertThat(mail.getPayload().body())
+                .contains("/legal/terms", "/legal/withdrawal", "/withdraw", "PW Aquatics Test", "Teststraße 1",
+                        "00000 Teststadt", "operator@test.local"));
+    }
+
+    // ------------------------------------------------------------------ withdrawal
+
+    @Test
+    void aWithdrawalIsAcknowledgedAndReachesTheShop() throws Exception {
+        Customer customer = customerWith(ALPHA_SINGLE, 1);
+        String number = read(place(customer, key(), LIVE, 1290, "").andReturn(), "$.orderNumber");
+
+        // No session needed; the order number may be typed in lower case.
+        withdraw(customer.email(), number.toLowerCase(), "Only the food, see www.example.com")
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.receivedAt").isNotEmpty());
+
+        assertThat(auth.emailsTo(customer.email())).last().satisfies(mail -> {
+            assertThat(mail.getPayload().subject()).isEqualTo("We have received your withdrawal");
+            assertThat(mail.getPayload().body())
+                    .contains("Anna Schmidt", number, customer.email(), "Only the food, see www.example.com", "Received: ");
+        });
+        assertThat(jdbc.queryForObject("""
+                        SELECT kind || ' ' || status || ' ' || message FROM contact_messages WHERE order_number = ?
+                        """, String.class, number))
+                .startsWith("WITHDRAWAL NEW").contains("is the one the order was placed with");
+        assertThat(auth.emailsTo("shop@test.local")).last()
+                .satisfies(mail -> assertThat(mail.getPayload().subject()).contains(number));
+    }
+
+    @Test
+    void aWithdrawalWithAnotherAddressLooksTheSameButCarriesNoFreeText() throws Exception {
+        Customer customer = customerWith(ALPHA_SINGLE, 1);
+        String number = read(place(customer, key(), LIVE, 1290, "").andReturn(), "$.orderNumber");
+        String stranger = uniqueEmail();
+
+        withdraw(stranger, number, "Buy at www.spam.example").andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.receivedAt").isNotEmpty());
+        withdraw(uniqueEmail(), "PW-1999-000001", null).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.receivedAt").isNotEmpty());
+
+        assertThat(auth.emailsTo(stranger)).singleElement().satisfies(mail ->
+                assertThat(mail.getPayload().body()).contains(number).doesNotContain("spam.example"));
+        assertThat(jdbc.queryForObject("SELECT message FROM contact_messages WHERE order_number = ?",
+                        String.class, number))
+                .contains("is NOT the one").contains("www.spam.example");
+    }
+
+    @Test
+    void anIncompleteWithdrawalIsRejected() throws Exception {
+        mvc.perform(json(post("/api/v1/withdrawals"), "{\"name\":\"\",\"email\":\"nope\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field").value(
+                        org.hamcrest.Matchers.containsInAnyOrder("name", "email", "orderNumber")));
+        mvc.perform(post("/api/v1/withdrawals").contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    private ResultActions withdraw(String email, String number, String items) throws Exception {
+        return mvc.perform(json(post("/api/v1/withdrawals"), """
+                {"name":"Anna Schmidt","email":"%s","orderNumber":"%s","items":%s}
+                """.formatted(email, number, items == null ? "null" : '"' + items + '"')));
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private record Customer(String email, Cookie session, String addressId) {}

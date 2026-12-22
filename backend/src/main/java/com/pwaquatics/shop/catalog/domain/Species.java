@@ -103,6 +103,10 @@ public class Species extends AbstractEntity {
 
     /** Changes all editable fields. Ranges must not be inverted (minimum above maximum). */
     public void update(SpeciesData data) {
+        if (!data.tradeRestricted() && UnionListSpecies.contains(data.scientificName())) {
+            throw new BusinessRuleException("SPECIES_ON_UNION_LIST",
+                    "This species is on the EU list of invasive alien species and may not be sold.");
+        }
         requireRange(data.tempMinC(), data.tempMaxC(), "temperature");
         requireRange(data.phMin(), data.phMax(), "pH");
         requireRange(data.ghMin(), data.ghMax(), "GH");

@@ -32,12 +32,14 @@ public class ShippingService {
 
     private final ShippingMethodRepository methods;
     private final ShopSettings settings;
+    private final AppProperties.Operator operator;
     private final int handlingDays;
     private final Clock clock;
 
     ShippingService(ShippingMethodRepository methods, ShopSettings settings, AppProperties properties, Clock clock) {
         this.methods = methods;
         this.settings = settings;
+        this.operator = properties.operator();
         this.handlingDays = properties.shipping().handlingDays();
         this.clock = clock;
     }
@@ -80,12 +82,31 @@ public class ShippingService {
                         "SHIPPING_METHOD_UNAVAILABLE", "This shipping method is not available for your order."));
     }
 
-    /** Public shop information: today the shipping pause banner. */
+    /** Public shop information: the shipping pause banner and who runs the shop. */
     public ShopInfoView shopInfo() {
         ShippingPause pause = currentPause(LocalDate.now(clock.withZone(SHOP_ZONE)));
         return new ShopInfoView(pause.active()
                 ? new ShopInfoView.ShippingPauseNotice(pause.message(), pause.until())
-                : null);
+                : null,
+                operator.isConfigured() ? view(operator) : null);
+    }
+
+    private static ShopInfoView.OperatorView view(AppProperties.Operator operator) {
+        return new ShopInfoView.OperatorView(
+                operator.name(),
+                blankToNull(operator.representative()),
+                operator.street(),
+                operator.postalCode(),
+                operator.city(),
+                operator.country(),
+                operator.email(),
+                operator.phone(),
+                blankToNull(operator.register()),
+                blankToNull(operator.vatId()));
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private ShippingPause currentPause(LocalDate today) {

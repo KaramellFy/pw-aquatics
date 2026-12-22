@@ -13,6 +13,7 @@ export const de: Messages = {
     languages: { en: 'English', de: 'Deutsch' },
     imagePlaceholder: 'Platzhalter – Foto folgt',
     previousPrice: 'Statt',
+    previousPriceNote: 'Niedrigster Preis der letzten 30 Tage vor der Ermäßigung: {{price}}',
     opensInNewTab: '(öffnet in neuem Tab)',
   },
   nav: {
@@ -212,7 +213,49 @@ export const de: Messages = {
         'Die Nachricht konnte gerade nicht gesendet werden. Bitte versuche es später erneut oder schreib uns direkt per E-Mail.',
     },
   },
+  withdraw: {
+    link: 'Vertrag widerrufen',
+    meta: { title: 'Vertrag widerrufen – PW Aquatics' },
+    title: 'Vertrag widerrufen',
+    lead: 'Hier kannst du den Widerruf einer Bestellung erklären. Du musst dich nicht anmelden und keinen Grund nennen.',
+    form: {
+      name: 'Dein Name',
+      email: 'E-Mail-Adresse',
+      emailHint: 'Hierhin schicken wir die Eingangsbestätigung.',
+      orderNumber: 'Bestellnummer',
+      orderNumberHint: 'Sie steht in deiner Bestellbestätigung.',
+      items: 'Nur für einzelne Artikel? (optional)',
+      itemsHint: 'Lass das Feld leer, um die ganze Bestellung zu widerrufen.',
+      next: 'Weiter',
+    },
+    validation: {
+      required: 'Bitte fülle dieses Feld aus.',
+      emailInvalid: 'Bitte gib eine gültige E-Mail-Adresse ein.',
+      tooLong: 'Diese Eingabe ist zu lang.',
+    },
+    review: {
+      title: 'Prüfe deine Erklärung',
+      statement: 'Hiermit widerrufe ich den Vertrag über diese Bestellung.',
+      wholeOrder: 'Ganze Bestellung',
+      items: 'Artikel',
+      confirm: 'Widerruf bestätigen',
+      confirming: 'Wird gesendet …',
+      back: 'Ändern',
+    },
+    success: {
+      title: 'Wir haben deinen Widerruf erhalten',
+      text: 'Eingegangen am {{date}}. Wir schicken eine Eingangsbestätigung an {{email}}.',
+    },
+  },
   legal: {
+    operator: {
+      representative: 'Vertreten durch',
+      contact: 'Kontakt',
+      email: 'E-Mail',
+      phone: 'Telefon',
+      register: 'Registereintrag',
+      vatId: 'Umsatzsteuer-ID',
+    },
     placeholder:
       'Dieser Rechtstext wird vor dem Start gemeinsam mit einer rechtlichen Beratung erstellt. Bis dahin ist diese Seite ein Platzhalter.',
     pages: {
@@ -390,6 +433,13 @@ export const de: Messages = {
     IMAGE_ORDER_INVALID: 'Die Reihenfolge der Fotos konnte nicht gespeichert werden. Bitte lade neu.',
     LAST_IMAGE: 'Ein veröffentlichtes Produkt braucht ein Foto. Lade zuerst ein anderes hoch.',
     FILE_TOO_LARGE: 'Die Datei ist zu groß (höchstens 15 MB).',
+    COMPARE_AT_PRICE_NOT_LOWEST:
+      'Der frühere Preis muss der niedrigste Preis sein, zu dem diese Packungsgröße in den letzten 30 Tagen im Verkauf war (§ 11 PAngV). War sie nicht im Verkauf, lass das Feld leer.',
+    SPECIES_ON_UNION_LIST:
+      'Diese Art steht auf der EU-Liste invasiver Arten und darf nicht verkauft werden. Setze das Häkchen bei „Handelsverbot“, um sie zu speichern.',
+    SHOP_NOT_OPEN: 'Der Shop nimmt noch keine Bestellungen an. Bitte schau bald wieder vorbei.',
+    TOO_MANY_UNPAID_ORDERS:
+      'Du hast mehrere unbezahlte Bestellungen. Bitte bezahle oder storniere zuerst eine davon.',
     COMPARE_AT_PRICE_INVALID: 'Der frühere Preis muss höher als der Preis sein.',
     VARIANT_INVALID: 'Packungsgröße und Preis müssen positiv sein.',
     IN_USE: 'Das wird noch verwendet (von Produkten oder Unterkategorien) und kann nicht gelöscht werden.',
@@ -759,6 +809,7 @@ export const de: Messages = {
         PAYPAL: 'PayPal',
       },
       note: 'Deine Anmerkung',
+      withdrawHint: 'Du kannst den Widerruf des Vertrags online erklären.',
       cancel: 'Bestellung stornieren',
       cancelHint: 'Du kannst kostenlos stornieren, solange wir deine Zahlung noch nicht erhalten haben.',
       cancelConfirmTitle: 'Diese Bestellung stornieren?',
@@ -1132,7 +1183,10 @@ export const de: Messages = {
         skuHint: 'Im Shop eindeutig. Buchstaben, Ziffern, - _ .',
         price: 'Preis in € inkl. MwSt.',
         compareAtPrice: 'Früherer Preis in € (optional)',
-        compareAtPriceHint: 'Wird durchgestrichen gezeigt; muss höher als der Preis sein.',
+        compareAtPriceHint:
+          'Wird durchgestrichen gezeigt. Erlaubt ist nur der niedrigste Verkaufspreis der letzten 30 Tage.',
+        compareAtPriceLowest:
+          'Wird durchgestrichen gezeigt. Für eine neue Ermäßigung erlaubt: {{price}} (niedrigster Preis der letzten 30 Tage).',
         priceInvalid: 'Gib einen Preis wie 3,90 ein.',
         onSale: 'Im Verkauf',
         notOnSale: 'Nicht im Verkauf',
@@ -1817,7 +1871,8 @@ export const de: Messages = {
     },
     inbox: {
       title: 'Nachrichten',
-      lead: 'Nachrichten aus dem Kontaktformular. Antworte per E-Mail und markiere sie dann als beantwortet.',
+      withdrawal: 'Widerruf',
+      lead: 'Nachrichten aus dem Kontaktformular und Widerrufe. Antworte per E-Mail und markiere sie dann als beantwortet.',
       filter: 'Nachrichten anzeigen',
       views: {
         INBOX: 'Posteingang',

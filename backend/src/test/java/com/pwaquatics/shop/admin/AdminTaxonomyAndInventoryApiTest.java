@@ -97,6 +97,17 @@ class AdminTaxonomyAndInventoryApiTest {
     }
 
     @Test
+    void speciesOnTheEuListCanOnlyBeSavedAsRestricted() throws Exception {
+        mvc.perform(json(post("/api/v1/admin/species"), """
+                        {"scientificName":"Procambarus clarkii 'Red'","tradeRestricted":false}
+                        """).cookie(admin))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("SPECIES_ON_UNION_LIST"));
+        String id = createSpecies(mvc, admin, "Procambarus clarkii 'Red'", true);
+        deleteThing("species", id).andExpect(status().isNoContent());
+    }
+
+    @Test
     void speciesKeepTheirCareDataConsistent() throws Exception {
         String suffix = unique();
         String id = createSpecies(mvc, admin, "Neocaridina admin " + suffix, false);

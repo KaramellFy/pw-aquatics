@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Price } from '@/components/ui/Price';
+import { PreviousPriceNote, Price } from '@/components/ui/Price';
 import { formatMoney } from '@/lib/format/money';
 import { useIntlLocale } from '@/lib/i18n';
 import type { ProductSummary } from '../api/catalog';
@@ -60,6 +60,9 @@ export function ProductCard({ product, priority = false }: { product: ProductSum
           )}
           <ColourDots colours={product.colours} />
         </div>
+        {!product.hasMultipleVariants && (
+          <PreviousPriceNote price={product.compareAtPriceFrom} className="mt-1" />
+        )}
         {purchasable && <AvailabilityBadge availability={product.availability} className="mt-2 text-xs" />}
       </Link>
     </article>
